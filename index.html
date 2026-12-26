@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Du'sono - Acesso ao Sistema de Pedidos</title>
+  <title>Du'sono - Acesso Administrativo (Fábrica)</title>
   <style>
     :root {
       --primary: #1B2380;
@@ -116,45 +116,6 @@
       font-weight: 500;
       text-align: center;
       margin-top: 6px;
-    }
-
-    /* Seletor de Perfil */
-    .profile-box {
-      background-color: #F8FAFC;
-      border: 1.5px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 14px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 32px;
-    }
-
-    .radio-profile {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .radio-profile input[type="radio"] {
-      appearance: none;
-      -webkit-appearance: none;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      border: 1.5px solid var(--border);
-      background-color: var(--white);
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .radio-profile input[type="radio"]:checked {
-      border: 5px solid var(--primary);
     }
 
     /* Status da Key / URL */
@@ -412,19 +373,7 @@
       </div>
     </div>
 
-    <p class="subtitle">Faça login para acessar o sistema</p>
-
-    <!-- Seletor de Perfil -->
-    <div class="profile-box">
-      <label class="radio-profile">
-        <input type="radio" name="perfil" value="logista" id="radioLogista" checked />
-        <span>Lojista</span>
-      </label>
-      <label class="radio-profile">
-        <input type="radio" name="perfil" value="fabrica" id="radioFabrica" />
-        <span>Fábrica</span>
-      </label>
-    </div>
+    <p class="subtitle">Faça login para acessar o painel da fábrica</p>
 
     <!-- Status API Key / URL -->
     <div class="key-row">
@@ -435,8 +384,8 @@
     <!-- Formulário -->
     <form id="loginForm" autocomplete="on" style="display: flex; flex-direction: column; gap: 12px;">
       <div class="field-group">
-        <label class="field-label" for="inputUser" id="lblUser">Usuário / E-mail</label>
-        <input type="text" id="inputUser" placeholder="Digite seu usuário ou e-mail" />
+        <label class="field-label" for="inputUser">Usuário da Fábrica (conferente / gerente)</label>
+        <input type="text" id="inputUser" placeholder="Digite seu usuário interno da fábrica" />
       </div>
 
       <div class="field-group">
@@ -462,9 +411,9 @@
   <!-- Modal Configurar API / Key -->
   <div class="modal-backdrop" id="modalConfig">
     <div class="modal">
-      <h2 class="modal-title" id="modalTitle">Conexão com a API (URL e Key)</h2>
-      <p class="modal-desc" id="modalDesc">
-        Informe a URL da API (local ou Render) e a chave fornecida para este terminal.
+      <h2 class="modal-title">Configurar API / Key — Fábrica</h2>
+      <p class="modal-desc">
+        Informe a URL base (ou /api/v1/login) e a chave de fábrica para este terminal.
       </p>
 
       <div class="field-group">
@@ -475,7 +424,7 @@
       <div class="field-group">
         <label class="field-label" for="cfgKey">Chave de Acesso (API Key)</label>
         <div class="input-with-eye">
-          <input type="password" id="cfgKey" placeholder="Ex: ds_live_98a7s9d87a9sd87a..." />
+          <input type="password" id="cfgKey" placeholder="Ex: ds_fab_..." />
           <button type="button" class="btn-eye" id="btnEyeKey" title="Mostrar">👁</button>
         </div>
       </div>
@@ -488,13 +437,15 @@
   </div>
 
   <script>
+    const PERFIL_APP = "fabrica";
     const DEFAULT_API_LOGIN_URL = "http://127.0.0.1:8000/api/v1/login";
     const RESET_PASSWORD_URL = "https://seu-sistema.com.br/resetar-senha";
     const ADMIN_PAGE_URL = "admin.html";
-    const PRINCIPAL_PAGE_URL = "principal.html";
+
+    const KEY_STORAGE = "dusono_api_key_fabrica";
+    const URL_STORAGE = "dusono_api_url_fabrica";
 
     const state = {
-      perfil: "logista",
       apiKey: "",
       apiUrl: DEFAULT_API_LOGIN_URL,
     };
@@ -516,61 +467,34 @@
       return normalizeLoginUrl(loginUrl).replace(/\/api\/v1\/login$/, "").replace(/\/+$/, "");
     }
 
-    function getKeyStorageName(perfil) {
-      return perfil === "fabrica" ? "dusono_api_key_fabrica" : "dusono_api_key_logista";
-    }
+    function loadConfig() {
+      state.apiKey = (localStorage.getItem(KEY_STORAGE) || "").trim();
 
-    function getUrlStorageName(perfil) {
-      return perfil === "fabrica" ? "dusono_api_url_fabrica" : "dusono_api_url_logista";
-    }
-
-    function loadConfigForProfile() {
-      let keyVal = (localStorage.getItem(getKeyStorageName(state.perfil)) || "").trim();
-      if (!keyVal && state.perfil === "logista") {
-        keyVal = (localStorage.getItem("dusono_api_key") || "").trim();
-      }
-      state.apiKey = keyVal;
-
-      let urlVal = (localStorage.getItem(getUrlStorageName(state.perfil)) || "").trim();
-      if (!urlVal) {
-        urlVal = (localStorage.getItem("dusono_api_url") || "").trim();
-      }
+      const urlVal = (
+        localStorage.getItem(URL_STORAGE) ||
+        localStorage.getItem("dusono_api_url") ||
+        ""
+      ).trim();
       state.apiUrl = normalizeLoginUrl(urlVal || DEFAULT_API_LOGIN_URL);
     }
 
-    function saveConfigForProfile(key, url) {
+    function saveConfig(key, url) {
       const cleanKey = (key || "").trim();
       const cleanUrl = normalizeLoginUrl(url);
       state.apiKey = cleanKey;
       state.apiUrl = cleanUrl;
-      localStorage.setItem(getKeyStorageName(state.perfil), cleanKey);
-      localStorage.setItem(getUrlStorageName(state.perfil), cleanUrl);
+      localStorage.setItem(KEY_STORAGE, cleanKey);
+      localStorage.setItem(URL_STORAGE, cleanUrl);
       localStorage.setItem("dusono_api_url", cleanUrl);
-      if (state.perfil === "logista") {
-        localStorage.setItem("dusono_api_key", cleanKey);
-      }
-    }
-
-    function applyProfileLabels() {
-      const lblUser = document.getElementById("lblUser");
-      const inputUser = document.getElementById("inputUser");
-      if (state.perfil === "fabrica") {
-        lblUser.textContent = "Usuário da Fábrica (conferente / gerente)";
-        inputUser.placeholder = "Digite seu usuário interno da fábrica";
-      } else {
-        lblUser.textContent = "Usuário / E-mail";
-        inputUser.placeholder = "Digite seu usuário ou e-mail";
-      }
     }
 
     function updateKeyStatus() {
       const statusEl = document.getElementById("lblKeyStatus");
       const btnKey = document.getElementById("btnKey");
-      const perfilTxt = state.perfil === "fabrica" ? "Fábrica" : "Logista";
       const host = state.apiUrl.replace(/^https?:\/\//, "").split("/")[0];
 
       if (state.apiKey) {
-        statusEl.textContent = `● ${perfilTxt} OK · ${host}`;
+        statusEl.textContent = `● Fábrica OK · ${host}`;
         statusEl.className = "status-label status-ok";
         btnKey.textContent = "Alterar Key / URL";
       } else {
@@ -598,31 +522,13 @@
     }
 
     function openConfigModal() {
-      const isFab = state.perfil === "fabrica";
-      document.getElementById("modalTitle").textContent = isFab
-        ? "Configurar API / Key — Fábrica"
-        : "Configurar API / Key";
-      document.getElementById("modalDesc").textContent = isFab
-        ? "Informe a URL base (ou /api/v1/login) e a chave de fábrica para este terminal."
-        : "Informe a URL da API (local ou Render) e a chave fornecida para este terminal.";
       document.getElementById("cfgUrl").value = state.apiUrl;
       document.getElementById("cfgKey").value = state.apiKey;
-      document.getElementById("cfgKey").placeholder = isFab
-        ? "Ex: ds_fab_..."
-        : "Ex: ds_live_98a7s9d87a9sd87a...";
       document.getElementById("modalConfig").classList.add("open");
     }
 
     function closeConfigModal() {
       document.getElementById("modalConfig").classList.remove("open");
-    }
-
-    function onProfileChanged() {
-      state.perfil = document.getElementById("radioFabrica").checked ? "fabrica" : "logista";
-      setFeedback("");
-      applyProfileLabels();
-      loadConfigForProfile();
-      updateKeyStatus();
     }
 
     async function handleLogin(e) {
@@ -656,7 +562,7 @@
             usuario,
             senha,
             api_key: state.apiKey,
-            perfil: state.perfil,
+            perfil: PERFIL_APP,
           }),
         });
 
@@ -668,21 +574,19 @@
         }
 
         if (resp.ok) {
-          const perfilRetornado = (body.perfil || state.perfil).trim().toLowerCase();
           const papel = String(
-            body.papel || (body.usuario && body.usuario.papel) || ""
+            body.papel || (body.usuario && body.usuario.papel) || "gerente"
           ).trim().toLowerCase();
 
-          // Salva sessão para uso no admin.html / principal.html
           const sessionData = {
             username: usuario,
             token: body.token || "",
             api_key: state.apiKey,
             api_url: state.apiUrl,
             base_url: getBaseUrl(state.apiUrl),
-            perfil: perfilRetornado,
-            papel: papel || (perfilRetornado === "fabrica" ? "gerente" : "logista"),
-            parceiro: perfilRetornado !== "fabrica" ? (body.parceiro || null) : null,
+            perfil: PERFIL_APP,
+            papel,
+            parceiro: null,
             cliente: body.cliente || "",
             usuario_fabrica: body.usuario || null,
           };
@@ -691,9 +595,8 @@
           setFeedback(body.message || "Login realizado com sucesso!", true);
           document.getElementById("inputPass").value = "";
 
-          const destino = perfilRetornado === "fabrica" ? ADMIN_PAGE_URL : PRINCIPAL_PAGE_URL;
           setTimeout(() => {
-            window.location.href = destino;
+            window.location.href = ADMIN_PAGE_URL;
           }, 400);
         } else {
           const msg = body.message || body.detail || "Credenciais inválidas.";
@@ -711,8 +614,6 @@
       toggleEye("inputPass", "btnEyePass");
       toggleEye("cfgKey", "btnEyeKey");
 
-      document.getElementById("radioLogista").addEventListener("change", onProfileChanged);
-      document.getElementById("radioFabrica").addEventListener("change", onProfileChanged);
       document.getElementById("btnKey").addEventListener("click", openConfigModal);
       document.getElementById("btnCancelConfig").addEventListener("click", closeConfigModal);
 
@@ -732,7 +633,7 @@
           return;
         }
 
-        saveConfigForProfile(key, rawUrl);
+        saveConfig(key, rawUrl);
         updateKeyStatus();
         setFeedback("");
         closeConfigModal();
@@ -746,8 +647,7 @@
 
       document.getElementById("loginForm").addEventListener("submit", handleLogin);
 
-      applyProfileLabels();
-      loadConfigForProfile();
+      loadConfig();
       updateKeyStatus();
     }
 
