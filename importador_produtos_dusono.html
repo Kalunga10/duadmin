@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Du'sono — Importador de Produtos (XLS / XLSX)</title>
+  <!-- Biblioteca SheetJS para leitura de arquivos .xls e .xlsx no navegador -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #1B2380;
+      --primary-hover: #141A63;
+      --primary-light: #E8EAF6;
+      --bg: #F4F6FA;
+      --white: #FFFFFF;
+      --border: #CBD5E1;
+      --text: #1E293B;
+      --muted: #64748B;
+      --success: #16A34A;
+      --success-bg: #DCFCE7;
+      --warning: #D97706;
+      --warning-bg: #FEF3C7;
+      --error: #DC2626;
+      --error-bg: #FEE2E2;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--white);
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 22px 24px;
+      box-shadow: 0 4px 14px rgba(27, 35, 128, 0.05);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .header h1 {
+      font-size: 20px;
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .header p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .badge-rate {
+      background: var(--primary-light);
+      color: var(--primary);
+      border: 1px solid #C7D2FE;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .grid-config {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .field input,
+    .field select {
+      background: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: var(--text);
+      outline: none;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--primary);
+      background: var(--white);
+    }
+
+    .key-wrap {
+      display: flex;
+      gap: 6px;
+    }
+
+    .key-wrap input {
+      flex: 1;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--white);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--primary-light);
+      color: var(--primary);
+      border: 1px solid #C7D2FE;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #D1D9FF;
+    }
+
+    .btn-danger {
+      background: var(--error-bg);
+      color: var(--error);
+      border: 1px solid #FECACA;
+    }
+
+    .btn-outline {
+      background: var(--white);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+
+    .hint code {
+      background: #F1F5F9;
+      color: var(--primary);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .kpi {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .kpi span {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .kpi strong {
+      display: block;
+      font-size: 20px;
+      color: var(--primary);
+      margin-top: 4px;
+    }
+
+    .progress-bar-wrap {
+      width: 100%;
+      height: 12px;
+      background: #E2E8F0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.25s ease;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .table-wrap {
+      max-height: 360px;
+      overflow: auto;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      margin-top: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #E2E8F0;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      background: #F1F5F9;
+      color: var(--primary);
+      font-weight: 700;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    tr:hover td {
+      background: #F8FAFC;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .st-pendente { background: #E2E8F0; color: #334155; }
+    .st-enviando { background: #DBEAFE; color: #1D4ED8; }
+    .st-ok { background: var(--success-bg); color: var(--success); }
+    .st-erro { background: var(--error-bg); color: var(--error); }
+    .st-conflito { background: var(--warning-bg); color: var(--warning); }
+
+    .log-box {
+      background: #0F172A;
+      color: #E2E8F0;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      max-height: 200px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+
+    .log-ok { color: #4ADE80; }
+    .log-warn { color: #FBBF24; }
+    .log-err { color: #F87171; }
+    .log-info { color: #93C5FD; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Cabeçalho -->
+    <div class="card header">
+      <div>
+        <h1>Du'sono — Importador de Produtos (XLS / XLSX)</h1>
+        <p>Leitura de planilha Excel no navegador e cadastro sequencial na API com controle de limite.</p>
+      </div>
+      <div class="badge-rate">Limite: máx. 50 req/min (1 req a cada 1,2s)</div>
+    </div>
+
+    <!-- Configurações da API -->
+    <div class="card">
+      <h2 style="font-size: 15px; color: var(--primary);">1. Conexão com a API</h2>
+      <div class="grid-config">
+        <div class="field">
+          <label for="apiUrl">URL Base da API</label>
+          <input id="apiUrl" type="text" value="https://dupedidos.onrender.com" placeholder="Ex: https://dupedidos.onrender.com" />
+        </div>
+        <div class="field">
+          <label for="apiKey">X-API-KEY (Admin / Fábrica)</label>
+          <div class="key-wrap">
+            <input id="apiKey" type="password" placeholder="Cole sua API Key aqui" />
+            <button type="button" class="btn btn-outline" id="toggleKeyBtn" title="Mostrar / ocultar">👁</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="reqPerMin">Máx. requisições por minuto</label>
+          <input id="reqPerMin" type="number" min="1" max="50" value="50" />
+        </div>
+        <div class="field">
+          <label for="atualizadoPor">Responsável (atualizado_por)</label>
+          <input id="atualizadoPor" type="text" placeholder="Ex: guilherme" />
+        </div>
+      </div>
+      <p class="hint">
+        Endpoint utilizado: <code>POST {URL_BASE}/api/v1/produtos</code> com cabeçalho <code>X-API-KEY</code>.<br />
+        Obs.: Se houver bloqueio de CORS no navegador ao apontar para o Render, garanta que o backend permita o cabeçalho <code>X-API-KEY</code> e <code>Content-Type</code> (ou sirva este HTML a partir do mesmo domínio).
+      </p>
+    </div>
+
+    <!-- Upload da Planilha -->
+    <div class="card">
+      <h2 style="font-size: 15px; color: var(--primary);">2. Planilha XLS / XLSX</h2>
+      <div class="grid-config">
+        <div class="field">
+          <label for="fileInput">Selecione o arquivo (.xls ou .xlsx)</label>
+          <input id="fileInput" type="file" accept=".xls,.xlsx,.csv" />
+        </div>
+        <div class="field">
+          <label for="sheetSelect">Aba da planilha</label>
+          <select id="sheetSelect" disabled>
+            <option value="">Carregue um arquivo primeiro...</option>
+          </select>
+        </div>
+      </div>
+
+      <p class="hint">
+        Colunas esperadas na primeira linha (nomes flexíveis, com ou sem acento):
+        <code>codigo</code> (ou <code>sku</code>),
+        <code>nome</code> (ou <code>produto</code>),
+        <code>tipo</code> (ou <code>tipo_nome</code> / <code>tipo_id</code>),
+        <code>categoria</code> (<code>OURO</code>, <code>PRATA</code> ou <code>BRONZE</code>),
+        <code>preco_unitario</code> (ou <code>preco</code>),
+        <code>estoque</code>,
+        <code>descricao</code>,
+        <code>ativo</code> (<code>true</code>/<code>false</code>/<code>sim</code>/<code>nao</code>).
+      </p>
+
+      <div class="actions-row">
+        <button class="btn btn-primary" id="startBtn" disabled>Iniciar importação</button>
+        <button class="btn btn-secondary" id="pauseBtn" disabled>Pausar</button>
+        <button class="btn btn-danger" id="stopBtn" disabled>Cancelar</button>
+        <button class="btn btn-outline" id="templateBtn">Baixar planilha modelo (.xlsx)</button>
+        <button class="btn btn-outline" id="exportErrorsBtn" disabled>Exportar relatório (.csv)</button>
+      </div>
+    </div>
+
+    <!-- Progresso e Pré-visualização -->
+    <div class="card">
+      <div class="kpis">
+        <div class="kpi"><span>Total na planilha</span><strong id="kpiTotal">0</strong></div>
+        <div class="kpi"><span>Enviados (201)</span><strong id="kpiOk" style="color: var(--success);">0</strong></div>
+        <div class="kpi"><span>Já existem (409)</span><strong id="kpiConflict" style="color: var(--warning);">0</strong></div>
+        <div class="kpi"><span>Erros</span><strong id="kpiError" style="color: var(--error);">0</strong></div>
+        <div class="kpi"><span>Pendentes</span><strong id="kpiPending">0</strong></div>
+      </div>
+
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progressBar"></div>
+      </div>
+      <div class="progress-meta">
+        <span id="progressText">Aguardando arquivo...</span>
+        <span id="rateInfo">Intervalo mínimo: 1200 ms</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Código</th>
+              <th>Nome</th>
+              <th>Tipo</th>
+              <th>Categoria</th>
+              <th>Preço</th>
+              <th>Estoque</th>
+              <th>Ativo</th>
+              <th>Status</th>
+              <th>Detalhe</th>
+            </tr>
+          </thead>
+          <tbody id="previewBody">
+            <tr><td colspan="10" style="text-align:center; color: var(--muted); padding: 24px;">Nenhum produto carregado.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="card">
+      <h2 style="font-size: 15px; color: var(--primary); margin-bottom: 10px;">3. Log de execução</h2>
+      <div class="log-box" id="logBox">
+        <div class="log-info">[INFO] Pronto para carregar planilha .xls / .xlsx.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const els = {
+      apiUrl: document.getElementById('apiUrl'),
+      apiKey: document.getElementById('apiKey'),
+      toggleKeyBtn: document.getElementById('toggleKeyBtn'),
+      reqPerMin: document.getElementById('reqPerMin'),
+      atualizadoPor: document.getElementById('atualizadoPor'),
+      fileInput: document.getElementById('fileInput'),
+      sheetSelect: document.getElementById('sheetSelect'),
+      startBtn: document.getElementById('startBtn'),
+      pauseBtn: document.getElementById('pauseBtn'),
+      stopBtn: document.getElementById('stopBtn'),
+      templateBtn: document.getElementById('templateBtn'),
+      exportErrorsBtn: document.getElementById('exportErrorsBtn'),
+      kpiTotal: document.getElementById('kpiTotal'),
+      kpiOk: document.getElementById('kpiOk'),
+      kpiConflict: document.getElementById('kpiConflict'),
+      kpiError: document.getElementById('kpiError'),
+      kpiPending: document.getElementById('kpiPending'),
+      progressBar: document.getElementById('progressBar'),
+      progressText: document.getElementById('progressText'),
+      rateInfo: document.getElementById('rateInfo'),
+      previewBody: document.getElementById('previewBody'),
+      logBox: document.getElementById('logBox'),
+    };
+
+    let workbook = null;
+    let items = [];
+    let isRunning = false;
+    let isPaused = false;
+    let cancelRequested = false;
+
+    // Restaura configurações salvas localmente
+    els.apiUrl.value = localStorage.getItem('dusono_import_api_url') || els.apiUrl.value;
+    els.apiKey.value = localStorage.getItem('dusono_import_api_key') || '';
+    els.atualizadoPor.value = localStorage.getItem('dusono_import_autor') || '';
+
+    els.toggleKeyBtn.addEventListener('click', () => {
+      els.apiKey.type = els.apiKey.type === 'password' ? 'text' : 'password';
+    });
+
+    els.reqPerMin.addEventListener('input', updateRateLabel);
+    updateRateLabel();
+
+    function getEffectiveRatePerMin() {
+      const raw = parseInt(els.reqPerMin.value, 10);
+      if (isNaN(raw) || raw < 1) return 1;
+      return Math.min(raw, 50); // Garante teto rígido de 50 req/min
+    }
+
+    function getMinIntervalMs() {
+      return Math.ceil(60000 / getEffectiveRatePerMin());
+    }
+
+    function updateRateLabel() {
+      const rpm = getEffectiveRatePerMin();
+      const ms = getMinIntervalMs();
+      els.rateInfo.textContent = `Taxa: ${rpm} req/min (intervalo mínimo: ${ms} ms)`;
+    }
+
+    function normalizeBaseUrl(url) {
+      let clean = (url || '').trim().replace(/\/+$/, '');
+      for (const suffix of ['/api/v1/login', '/api/v1/produtos', '/api/v1']) {
+        if (clean.endsWith(suffix)) {
+          clean = clean.slice(0, -suffix.length).replace(/\/+$/, '');
+          break;
+        }
+      }
+      return clean;
+    }
+
+    function addLog(msg, type = 'info') {
+      const div = document.createElement('div');
+      div.className = `log-${type}`;
+      const time = new Date().toLocaleTimeString('pt-BR');
+      div.textContent = `[${time}] ${msg}`;
+      els.logBox.appendChild(div);
+      els.logBox.scrollTop = els.logBox.scrollHeight;
+    }
+
+    function normKey(key) {
+      return String(key || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '_');
+    }
+
+    function pickValue(rowMap, aliases, fallback = '') {
+      for (const alias of aliases) {
+        if (rowMap[alias] !== undefined && rowMap[alias] !== null && String(rowMap[alias]).trim() !== '') {
+          return rowMap[alias];
+        }
+      }
+      return fallback;
+    }
+
+    function parseCategoria(val) {
+      const t = String(val || 'PRATA').trim().toUpperCase();
+      if (t === 'BROZE') return 'BRONZE';
+      if (['OURO', 'PRATA', 'BRONZE'].includes(t)) return t;
+      return 'PRATA';
+    }
+
+    function parsePreco(val) {
+      if (typeof val === 'number') return val.toFixed(2);
+      let s = String(val || '0').replace(/R\$/gi, '').replace(/\s+/g, '').trim();
+      if (s.includes(',') && s.includes('.')) {
+        s = s.replace(/\./g, '').replace(',', '.');
+      } else if (s.includes(',')) {
+        s = s.replace(',', '.');
+      }
+      const n = parseFloat(s);
+      return isNaN(n) || n < 0 ? '0.00' : n.toFixed(2);
+    }
+
+    function parseEstoque(val) {
+      const n = parseInt(String(val || '0').replace(/[^\d-]/g, ''), 10);
+      return isNaN(n) || n < 0 ? 0 : n;
+    }
+
+    function parseBool(val) {
+      if (typeof val === 'boolean') return val;
+      if (typeof val === 'number') return val !== 0;
+      const t = String(val ?? 'true').trim().toLowerCase();
+      if (['false', '0', 'nao', 'não', 'no', 'off', 'inativo'].includes(t)) return false;
+      return true;
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function updateKpis() {
+      const total = items.length;
+      const ok = items.filter(i => i.status === 'ok').length;
+      const conflict = items.filter(i => i.status === 'conflito').length;
+      const error = items.filter(i => i.status === 'erro').length;
+      const pending = total - ok - conflict - error;
+
+      els.kpiTotal.textContent = total;
+      els.kpiOk.textContent = ok;
+      els.kpiConflict.textContent = conflict;
+      els.kpiError.textContent = error;
+      els.kpiPending.textContent = pending;
+
+      const done = ok + conflict + error;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      els.progressBar.style.width = `${pct}%`;
+      els.progressText.textContent = total > 0
+        ? `${done} de ${total} processados (${pct}%)`
+        : 'Aguardando arquivo...';
+    }
+
+    function statusBadge(status) {
+      const map = {
+        pendente: ['st-pendente', 'Pendente'],
+        enviando: ['st-enviando', 'Enviando...'],
+        ok: ['st-ok', 'Cadastrado'],
+        conflito: ['st-conflito', 'Duplicado (409)'],
+        erro: ['st-erro', 'Erro'],
+      };
+      const [cls, label] = map[status] || map.pendente;
+      return `<span class="status-pill ${cls}">${label}</span>`;
+    }
+
+    function renderTable() {
+      if (items.length === 0) {
+        els.previewBody.innerHTML = '<tr><td colspan="10" style="text-align:center; color: var(--muted); padding: 24px;">Nenhum produto carregado.</td></tr>';
+        return;
+      }
+
+      els.previewBody.innerHTML = items.map((item, idx) => `
+        <tr id="row-${idx}">
+          <td>${idx + 1}</td>
+          <td>${escapeHtml(item.codigo)}</td>
+          <td>${escapeHtml(item.nome)}</td>
+          <td>${escapeHtml(item.tipo || item.tipo_id || '')}</td>
+          <td>${escapeHtml(item.categoria)}</td>
+          <td>R$ ${escapeHtml(item.preco_unitario)}</td>
+          <td>${item.estoque}</td>
+          <td>${item.ativo ? 'Sim' : 'Não'}</td>
+          <td id="st-${idx}">${statusBadge(item.status)}</td>
+          <td id="dt-${idx}">${escapeHtml(item.detalhe)}</td>
+        </tr>
+      `).join('');
+      updateKpis();
+    }
+
+    function updateRow(idx) {
+      const item = items[idx];
+      const stCell = document.getElementById(`st-${idx}`);
+      const dtCell = document.getElementById(`dt-${idx}`);
+      if (stCell) stCell.innerHTML = statusBadge(item.status);
+      if (dtCell) dtCell.textContent = item.detalhe;
+      updateKpis();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function loadSheetData(sheetName) {
+      if (!workbook || !sheetName) return;
+      const sheet = workbook.Sheets[sheetName];
+      const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+      items = rawRows.map(row => {
+        const map = {};
+        for (const [k, v] of Object.entries(row)) {
+          map[normKey(k)] = v;
+        }
+        const codigo = String(pickValue(map, ['codigo', 'sku', 'cod', 'codigo_sku', 'ref'], '')).trim();
+        const nome = String(pickValue(map, ['nome', 'produto', 'titulo', 'descricao_curta'], '')).trim();
+        const tipoIdRaw = pickValue(map, ['tipo_id'], '');
+        const tipo = String(pickValue(map, ['tipo', 'tipo_nome', 'linha', 'familia'], '')).trim();
+        const categoria = parseCategoria(pickValue(map, ['categoria', 'classe', 'grupo'], 'PRATA'));
+        const preco_unitario = parsePreco(pickValue(map, ['preco_unitario', 'preco', 'valor', 'valor_unitario'], '0'));
+        const estoque = parseEstoque(pickValue(map, ['estoque', 'qtd', 'quantidade', 'saldo'], 0));
+        const descricao = String(pickValue(map, ['descricao', 'detalhes', 'obs', 'observacao'], '')).trim();
+        const ativo = parseBool(pickValue(map, ['ativo', 'status'], true));
+
+        const obj = {
+          codigo,
+          nome,
+          tipo,
+          tipo_id: tipoIdRaw !== '' ? parseInt(tipoIdRaw, 10) : null,
+          categoria,
+          preco_unitario,
+          estoque,
+          descricao,
+          ativo,
+          status: (!codigo || !nome) ? 'erro' : 'pendente',
+          detalhe: (!codigo || !nome) ? 'Código ou nome vazio na planilha' : '',
+        };
+        return obj;
+      }).filter(i => i.codigo || i.nome || i.descricao);
+
+      renderTable();
+      els.startBtn.disabled = items.filter(i => i.status === 'pendente').length === 0;
+      els.exportErrorsBtn.disabled = items.length === 0;
+      addLog(`Aba "${sheetName}" carregada: ${items.length} produto(s) encontrado(s).`, 'info');
+    }
+
+    els.fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const buffer = await file.arrayBuffer();
+        workbook = XLSX.read(buffer, { type: 'array' });
+        els.sheetSelect.innerHTML = workbook.SheetNames
+          .map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+          .join('');
+        els.sheetSelect.disabled = false;
+        loadSheetData(workbook.SheetNames[0]);
+      } catch (err) {
+        addLog(`Erro ao ler arquivo: ${err.message}`, 'err');
+      }
+    });
+
+    els.sheetSelect.addEventListener('change', (e) => {
+      loadSheetData(e.target.value);
+    });
+
+    els.templateBtn.addEventListener('click', () => {
+      const sample = [
+        {
+          codigo: '007.0999',
+          nome: 'COLCHAO EXEMPLO D-33',
+          tipo: 'COLCHÕES DE ESPUMA',
+          categoria: 'PRATA',
+          preco_unitario: '899.90',
+          estoque: 10,
+          descricao: 'Colchão de espuma D-33 exemplo para importação',
+          ativo: 'true',
+        },
+      ];
+      const ws = XLSX.utils.json_to_sheet(sample);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Produtos');
+      XLSX.writeFile(wb, 'modelo_produtos_dusono.xlsx');
+    });
+
+    els.exportErrorsBtn.addEventListener('click', () => {
+      const header = ['codigo', 'nome', 'tipo', 'categoria', 'preco_unitario', 'estoque', 'status', 'detalhe'];
+      const lines = [header.join(';')];
+      for (const i of items) {
+        lines.push([
+          i.codigo, i.nome, i.tipo, i.categoria, i.preco_unitario, i.estoque, i.status,
+          String(i.detalhe || '').replace(/[;\r\n]+/g, ' ')
+        ].join(';'));
+      }
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'relatorio_importacao_produtos.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    els.pauseBtn.addEventListener('click', () => {
+      if (!isRunning) return;
+      isPaused = !isPaused;
+      els.pauseBtn.textContent = isPaused ? 'Retomar' : 'Pausar';
+      addLog(isPaused ? 'Importação pausada.' : 'Importação retomada.', 'warn');
+    });
+
+    els.stopBtn.addEventListener('click', () => {
+      if (!isRunning) return;
+      cancelRequested = true;
+      isPaused = false;
+      addLog('Cancelamento solicitado...', 'warn');
+    });
+
+    els.startBtn.addEventListener('click', async () => {
+      const baseUrl = normalizeBaseUrl(els.apiUrl.value);
+      const apiKey = els.apiKey.value.trim();
+      const autor = els.atualizadoPor.value.trim();
+
+      if (!baseUrl) {
+        alert('Informe a URL base da API.');
+        return;
+      }
+      if (!apiKey) {
+        alert('Informe a X-API-KEY administrativa.');
+        return;
+      }
+
+      localStorage.setItem('dusono_import_api_url', baseUrl);
+      localStorage.setItem('dusono_import_api_key', apiKey);
+      localStorage.setItem('dusono_import_autor', autor);
+
+      const endpoint = `${baseUrl}/api/v1/produtos`;
+      const minIntervalMs = getMinIntervalMs();
+
+      isRunning = true;
+      isPaused = false;
+      cancelRequested = false;
+      els.startBtn.disabled = true;
+      els.pauseBtn.disabled = false;
+      els.stopBtn.disabled = false;
+      els.fileInput.disabled = true;
+      els.sheetSelect.disabled = true;
+
+      addLog(`Iniciando envio para ${endpoint} (máx. ${getEffectiveRatePerMin()} req/min | intervalo ${minIntervalMs} ms).`, 'info');
+
+      for (let i = 0; i < items.length; i++) {
+        if (cancelRequested) {
+          addLog('Importação cancelada pelo usuário.', 'warn');
+          break;
+        }
+        while (isPaused && !cancelRequested) {
+          await sleep(250);
+        }
+        if (cancelRequested) break;
+
+        const item = items[i];
+        if (item.status !== 'pendente') continue;
+
+        const startedAt = Date.now();
+        item.status = 'enviando';
+        item.detalhe = 'Enviando...';
+        updateRow(i);
+
+        const payload = {
+          codigo: item.codigo,
+          nome: item.nome,
+          categoria: item.categoria,
+          descricao: item.descricao,
+          preco_unitario: item.preco_unitario,
+          estoque: item.estoque,
+          ativo: item.ativo,
+        };
+        if (item.tipo_id && !isNaN(item.tipo_id)) {
+          payload.tipo_id = item.tipo_id;
+        } else if (item.tipo) {
+          payload.tipo = item.tipo;
+        }
+        if (autor) {
+          payload.atualizado_por = autor;
+        }
+
+        try {
+          const resp = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-API-KEY': apiKey,
+            },
+            body: JSON.stringify(payload),
+          });
+
+          let body = {};
+          try {
+            body = await resp.json();
+          } catch (_) {}
+
+          if (resp.status === 201 || resp.status === 200) {
+            item.status = 'ok';
+            item.detalhe = body.message || 'Produto cadastrado';
+            addLog(`[OK] ${item.codigo} — ${item.nome}`, 'ok');
+          } else if (resp.status === 409) {
+            item.status = 'conflito';
+            item.detalhe = body.message || 'Código já existe';
+            addLog(`[409] ${item.codigo} já cadastrado.`, 'warn');
+          } else {
+            item.status = 'erro';
+            item.detalhe = `HTTP ${resp.status}: ${body.message || body.detail || 'Falha'}`;
+            addLog(`[ERRO] ${item.codigo}: ${item.detalhe}`, 'err');
+          }
+        } catch (err) {
+          item.status = 'erro';
+          item.detalhe = `Erro de rede/CORS: ${err.message}`;
+          addLog(`[REDE] ${item.codigo}: ${err.message}`, 'err');
+        }
+
+        updateRow(i);
+
+        // Respeita o limite de no máximo 50 req/min (pausa o restante do intervalo)
+        const elapsed = Date.now() - startedAt;
+        const waitMs = Math.max(0, minIntervalMs - elapsed);
+        if (waitMs > 0 && i < items.length - 1 && !cancelRequested) {
+          await sleep(waitMs);
+        }
+      }
+
+      isRunning = false;
+      isPaused = false;
+      els.pauseBtn.textContent = 'Pausar';
+      els.pauseBtn.disabled = true;
+      els.stopBtn.disabled = true;
+      els.fileInput.disabled = false;
+      els.sheetSelect.disabled = false;
+      els.startBtn.disabled = items.filter(i => i.status === 'pendente').length === 0;
+      addLog('Processo finalizado.', 'info');
+    });
+  </script>
+</body>
+</html>

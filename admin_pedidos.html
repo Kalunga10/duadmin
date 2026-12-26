@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Du'sono - Pedidos</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    :root {
+      --ds-navy: #1B2380;
+      --ds-navy-dark: #111657;
+      --ds-navy-light: #EEF2FF;
+      --ds-bg: #EEF2F8;
+      --ds-card: #FFFFFF;
+      --ds-border: #CBD5E1;
+      --ds-text: #0F172A;
+      --ds-muted: #64748B;
+      --ds-ok-bg: #DCFCE7;
+      --ds-ok-text: #166534;
+      --ds-danger-bg: #FEE2E2;
+      --ds-danger-text: #991B1B;
+      --ds-amber-bg: #FEF3C7;
+      --ds-amber-text: #92400E;
+    }
+
+    body {
+      background: var(--ds-bg);
+      color: var(--ds-text);
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    .menubar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      background: var(--ds-navy);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(17, 22, 87, 0.18);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      flex-wrap: wrap;
+    }
+
+    .menubar button {
+      background: rgba(255, 255, 255, 0.08);
+      color: #F8FAFC;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .menubar button:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .menubar button.active {
+      background: #FFFFFF;
+      color: var(--ds-navy);
+      border-color: #FFFFFF;
+    }
+
+    .menubar .spacer { flex: 1; }
+
+    .app-shell {
+      max-width: 1280px;
+      margin: 18px auto 28px;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--ds-card);
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      box-shadow: 0 6px 20px rgba(27, 35, 128, 0.06);
+    }
+
+    .module-card {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .mod-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid #E2E8F0;
+      padding-bottom: 14px;
+    }
+
+    .mod-title {
+      margin: 0;
+      font-size: 20px;
+      color: var(--ds-navy);
+    }
+
+    .mod-sub {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--ds-muted);
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-card {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ds-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-value {
+      margin-top: 4px;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ds-navy);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--ds-border);
+      background: #FFFFFF;
+      color: var(--ds-text);
+    }
+
+    .btn-primary {
+      background: var(--ds-navy);
+      border-color: var(--ds-navy);
+      color: #FFFFFF;
+    }
+
+    .btn-light {
+      background: #F1F5F9;
+      border-color: #CBD5E1;
+      color: #0F172A;
+    }
+
+    .btn-outline {
+      background: #FFFFFF;
+      border-color: var(--ds-navy);
+      color: var(--ds-navy);
+    }
+
+    .btn-success {
+      background: #15803D;
+      border-color: #15803D;
+      color: #FFFFFF;
+    }
+
+    .btn-danger {
+      background: #DC2626;
+      border-color: #DC2626;
+      color: #FFFFFF;
+    }
+
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .filter-bar input,
+    .filter-bar select {
+      padding: 9px 12px;
+      border: 1px solid var(--ds-border);
+      border-radius: 8px;
+      font-size: 13px;
+      background: #FFFFFF;
+      color: var(--ds-text);
+    }
+
+    .filter-bar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
+
+    .filter-bar .grow {
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      background: #F1F5F9;
+      color: var(--ds-navy-dark);
+      font-weight: 700;
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid #CBD5E1;
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #E2E8F0;
+      vertical-align: middle;
+    }
+
+    tbody tr {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    tbody tr:hover { background: #F8FAFF; }
+    tbody tr.selected { background: #E0E7FF; }
+
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge-ok { background: var(--ds-ok-bg); color: var(--ds-ok-text); }
+    .badge-danger { background: var(--ds-danger-bg); color: var(--ds-danger-text); }
+    .badge-amber { background: var(--ds-amber-bg); color: var(--ds-amber-text); }
+
+    .footer-card {
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--ds-muted);
+      flex-wrap: wrap;
+    }
+
+    .footer-greeting { font-weight: 600; color: var(--ds-text); }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      opacity: 1;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 780px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      background: #FFFFFF;
+      border-radius: 16px;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+      overflow: hidden;
+      transform: translateY(10px) scale(0.985);
+      transition: transform 0.2s ease;
+    }
+
+    .modal-backdrop.open .modal {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 22px;
+      background: linear-gradient(135deg, var(--ds-navy) 0%, var(--ds-navy-dark) 100%);
+      color: #FFFFFF;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .modal-body {
+      padding: 20px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-cab {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 14px;
+      padding: 12px 14px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      font-size: 12px;
+      color: #334155;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field.span-2 {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 9px 11px;
+      border: 1px solid var(--ds-border);
+      border-radius: 9px;
+      font-size: 13px;
+      color: var(--ds-text);
+      background: #FFFFFF;
+      font-family: inherit;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: var(--ds-navy);
+      box-shadow: 0 0 0 3px rgba(27, 35, 128, 0.12);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 14px 22px;
+      background: #F8FAFC;
+      border-top: 1px solid #E2E8F0;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 640px) {
+      .form-grid,
+      .modal-cab { grid-template-columns: 1fr; }
+      .field.span-2 { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="menubar">
+    <button onclick="location.href='admin.html'">Home</button>
+    <button onclick="location.href='admin_parceiros.html'" id="navParceiros">Parceiros</button>
+    <button onclick="location.href='admin_vendas.html'" id="navVendas">Vendas diárias</button>
+    <button class="active">Pedidos</button>
+    <button onclick="location.href='admin_produtos.html'">Produtos</button>
+    <button onclick="location.href='admin_estoques.html'">Estoques</button>
+    <button onclick="carregarDados()">Refresh</button>
+    <span class="spacer"></span>
+    <button onclick="location.href='login.html'">Trocar utilizador</button>
+  </nav>
+
+  <div class="app-shell">
+    <main class="card module-card">
+      <div class="mod-header">
+        <div>
+          <h1 class="mod-title">Administração — Pedidos</h1>
+          <p class="mod-sub">Acompanhamento de pedidos, itens, status e total congelado.</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="abrirDetalhes()">Ver detalhes / Itens</button>
+          <button class="btn btn-success" id="btnAprovar" onclick="alterarStatusRapido('Aprovado')">Aprovar</button>
+          <button class="btn btn-danger" id="btnCancelar" onclick="alterarStatusRapido('Cancelado')">Cancelar pedido</button>
+          <button class="btn btn-outline" onclick="carregarDados()">Atualizar</button>
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi-card" style="background:#F8FAFC;">
+          <div class="kpi-label">Pedidos</div>
+          <div class="kpi-value" style="color:var(--ds-navy);" id="kpiQtd">0</div>
+        </div>
+        <div class="kpi-card" style="background:#FFFBEB;">
+          <div class="kpi-label">Criados / Análise</div>
+          <div class="kpi-value" style="color:#B45309;" id="kpiCriados">0</div>
+        </div>
+        <div class="kpi-card" style="background:var(--ds-ok-bg);">
+          <div class="kpi-label">Aprovados / Fat.</div>
+          <div class="kpi-value" style="color:var(--ds-ok-text);" id="kpiAprov">0</div>
+        </div>
+        <div class="kpi-card" style="background:var(--ds-navy-light);">
+          <div class="kpi-label">Total Congelado</div>
+          <div class="kpi-value" style="color:var(--ds-navy);" id="kpiTotal">R$ 0,00</div>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" id="inpBusca" class="grow" placeholder="Pesquisar por número, CNPJ, loja ou obs..." />
+        <select id="selStatus">
+          <option value="">Todos os status</option>
+          <option value="Criado">Criado</option>
+          <option value="Em análise">Em análise</option>
+          <option value="Aprovado">Aprovado</option>
+          <option value="Em produção">Em produção</option>
+          <option value="Faturado">Faturado</option>
+          <option value="Em rota">Em rota</option>
+          <option value="Cancelado">Cancelado</option>
+        </select>
+        <label><input type="checkbox" id="chkData" /> Filtrar dia:</label>
+        <input type="date" id="inpData" />
+        <span id="lblStatus" style="font-size:12px; font-weight:700; color:var(--ds-navy);"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Número</th>
+              <th>CNPJ Parceiro</th>
+              <th>Loja</th>
+              <th>Status</th>
+              <th class="text-right">Total congelado</th>
+              <th>Dia criação</th>
+              <th>Obs</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyPedidos"></tbody>
+        </table>
+      </div>
+    </main>
+
+    <footer class="card footer-card">
+      <span class="footer-greeting" id="lblSaudacao"></span>
+      <span class="zzzz-loader" id="zzzzLoader"><span id="zzzzText">Carregando</span> <span class="zzzz-anim">ZZzzzZZZZ</span></span>
+      <span class="footer-date" id="lblData"></span>
+    </footer>
+  </div>
+
+  <!-- Modal Detalhes do Pedido -->
+  <div class="modal-backdrop" id="modalPedido" role="dialog" aria-modal="true" aria-labelledby="mpNum">
+    <div class="modal" style="max-width:780px;">
+      <div class="modal-header">
+        <h2 class="modal-title" id="mpNum">Pedido</h2>
+        <button type="button" class="modal-close" onclick="Dusono.closeModal('modalPedido')" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-cab" id="mpCab"></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="mpStatus">Status:</label>
+            <select id="mpStatus">
+              <option value="Criado">Criado</option>
+              <option value="Em análise">Em análise</option>
+              <option value="Aprovado">Aprovado</option>
+              <option value="Em produção">Em produção</option>
+              <option value="Faturado">Faturado</option>
+              <option value="Em rota">Em rota</option>
+              <option value="Cancelado">Cancelado</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="mpNfe" id="lblNfe">Chave da NF-e:</label>
+            <input type="text" id="mpNfe" maxlength="44" placeholder="Informe os 44 dígitos da chave da NF-e" />
+          </div>
+          <div class="field span-2">
+            <label for="mpObs">Observação:</label>
+            <textarea id="mpObs" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Produto / SKU</th>
+                <th>Descrição</th>
+                <th class="text-right">Qtd.</th>
+                <th class="text-right">Unitário</th>
+                <th class="text-right">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody id="mpItens"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-light" onclick="window.print()">Imprimir pedido (PDF)</button>
+        <button class="btn btn-primary" id="btnSalvarPedido" onclick="salvarPedido()">Guardar alterações</button>
+        <button class="btn btn-outline" onclick="Dusono.closeModal('modalPedido')">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="common.js"></script>
+  <script>
+    const session = Dusono.getSession();
+    const podeEditar = ["gerente", "admin", "conferente"].includes(session.papel);
+    if (!["gerente", "admin"].includes(session.papel)) {
+      document.getElementById("navParceiros").style.display = "none";
+      document.getElementById("navVendas").style.display = "none";
+    }
+    if (!podeEditar) {
+      document.getElementById("btnAprovar").style.display = "none";
+      document.getElementById("btnCancelar").style.display = "none";
+      document.getElementById("btnSalvarPedido").style.display = "none";
+    }
+
+    let pedidos = [];
+    let selecionado = null;
+
+    async function carregarDados() {
+      Dusono.setLoading(true, "Carregando pedidos");
+      const params = new URLSearchParams();
+      const st = document.getElementById("selStatus").value;
+      if (st) params.set("status", st);
+      if (document.getElementById("chkData").checked && document.getElementById("inpData").value) {
+        params.set("dia_criacao", document.getElementById("inpData").value);
+      }
+      try {
+        const u = Dusono.apiUrl("/api/v1/pedidos") + (params.toString() ? `?${params}` : "");
+        const r = await fetch(u, { headers: Dusono.getHeaders() });
+        pedidos = r.ok ? Dusono.extrairLista(await r.json()) : [];
+        if (!r.ok) document.getElementById("lblStatus").textContent = `HTTP ${r.status}`;
+      } catch (e) {
+        pedidos = [];
+        document.getElementById("lblStatus").textContent = `Erro: ${e.message}`;
+      } finally {
+        Dusono.setLoading(false);
+        renderTabela();
+      }
+    }
+
+    function renderTabela() {
+      const termo = document.getElementById("inpBusca").value.trim().toLowerCase();
+      const lista = pedidos.filter(p => {
+        if (!termo) return true;
+        return `${p.numero || ""} ${p.parceiro_cnpj || ""} ${p.loja_nome || ""} ${p.obs || ""}`.toLowerCase().includes(termo);
+      });
+
+      let total = 0, criados = 0, aprov = 0;
+      document.getElementById("tbodyPedidos").innerHTML = lista.map(p => {
+        const st = p.status || "Criado";
+        const val = Dusono.toFloat(p.total_congelado, 0);
+        total += val;
+        if (["Criado", "Em análise"].includes(st)) criados++;
+        else if (["Aprovado", "Faturado", "Em rota", "Entregue"].includes(st)) aprov++;
+        const sel = selecionado && selecionado.id === p.id ? "selected" : "";
+        const badgeCls = st === "Cancelado" ? "badge-danger" : (["Aprovado","Faturado","Em rota","Entregue"].includes(st) ? "badge-ok" : "badge-amber");
+        return `
+          <tr class="${sel}" onclick="selecionar(${p.id})" ondblclick="abrirDetalhes()">
+            <td><b>${Dusono.escapeHtml(p.numero || p.id || "—")}</b></td>
+            <td>${Dusono.escapeHtml(p.parceiro_cnpj || "—")}</td>
+            <td>${Dusono.escapeHtml(p.loja_nome || "—")}</td>
+            <td><span class="badge ${badgeCls}">${Dusono.escapeHtml(st)}</span></td>
+            <td class="text-right">${Dusono.fmtBRL(val)}</td>
+            <td>${Dusono.fmtDataBR(p.dia_criacao)}</td>
+            <td>${Dusono.escapeHtml(p.obs || "—")}</td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("kpiQtd").textContent = lista.length;
+      document.getElementById("kpiCriados").textContent = criados;
+      document.getElementById("kpiAprov").textContent = aprov;
+      document.getElementById("kpiTotal").textContent = Dusono.fmtBRL(total);
+      document.getElementById("lblStatus").textContent = `${lista.length} pedido(s)`;
+    }
+
+    function selecionar(id) {
+      selecionado = pedidos.find(p => p.id === id) || null;
+      renderTabela();
+    }
+
+    function atualizarVisibilidadeNfe() {
+      const st = document.getElementById("mpStatus").value;
+      const chave = Dusono.somenteDigitos(document.getElementById("mpNfe").value);
+      const show = ["Faturado", "Em rota"].includes(st) || !!chave;
+      document.getElementById("lblNfe").style.display = show ? "block" : "none";
+      document.getElementById("mpNfe").style.display = show ? "block" : "none";
+    }
+
+    function abrirDetalhes() {
+      if (!selecionado) return alert("Selecione um pedido na tabela.");
+      const p = selecionado;
+      document.getElementById("mpNum").textContent = `Pedido #${p.numero || p.id} — Detalhes e Itens`;
+      document.getElementById("mpCab").innerHTML = `
+        <div><b>Loja:</b> ${Dusono.escapeHtml(p.loja_nome || "—")}</div>
+        <div><b>CNPJ:</b> ${Dusono.escapeHtml(p.parceiro_cnpj || "—")}</div>
+        <div><b>Dia criação:</b> ${Dusono.fmtDataBR(p.dia_criacao)}</div>
+        <div><b>Total congelado:</b> ${Dusono.fmtBRL(p.total_congelado || 0)}</div>
+      `;
+      document.getElementById("mpStatus").value = p.status || "Criado";
+      document.getElementById("mpNfe").value = Dusono.somenteDigitos(p.chave_nf || "");
+      document.getElementById("mpObs").value = p.obs || "";
+      atualizarVisibilidadeNfe();
+
+      const itens = Array.isArray(p.itens || p.items) ? (p.itens || p.items) : [];
+      document.getElementById("mpItens").innerHTML = itens.map(it => {
+        const prod = it.produto && typeof it.produto === "object" ? it.produto : {};
+        const qtd = Dusono.toFloat(it.quantidade, 0);
+        let unit = Dusono.toFloat(it.preco_congelado || it.preco_unitario || it.valor_unitario || it.preco, 0);
+        const sub = it.subtotal != null && it.subtotal !== "" ? Dusono.toFloat(it.subtotal, qtd * unit) : qtd * unit;
+        if (unit <= 0 && qtd > 0 && sub > 0) unit = sub / qtd;
+        return `
+          <tr>
+            <td>${Dusono.escapeHtml(it.sku || it.codigo || prod.sku || it.produto_id || "—")}</td>
+            <td>${Dusono.escapeHtml(it.descricao || it.nome || prod.nome || "—")}</td>
+            <td class="text-right">${it.quantidade ?? 0}</td>
+            <td class="text-right">${Dusono.fmtBRL(unit)}</td>
+            <td class="text-right">${Dusono.fmtBRL(sub)}</td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="5" class="text-center">Sem itens.</td></tr>`;
+
+      Dusono.openModal("modalPedido");
+    }
+
+    async function salvarPedido() {
+      if (!selecionado) return;
+      const st = document.getElementById("mpStatus").value;
+      const chave = Dusono.somenteDigitos(document.getElementById("mpNfe").value);
+      if (["Faturado", "Em rota"].includes(st) && chave.length !== 44) {
+        return alert(`Informe a chave da NF-e com exatamente 44 dígitos para marcar como ${st}.`);
+      }
+      if (chave && chave.length !== 44) return alert("A chave da NF-e deve conter exatamente 44 dígitos.");
+
+      const payload = { status: st, obs: document.getElementById("mpObs").value.trim() };
+      if (chave || ["Faturado", "Em rota"].includes(st)) payload.chave_nf = chave;
+
+      const r = await fetch(Dusono.apiUrl(`/api/v1/pedidos/${selecionado.id}/`), {
+        method: "PATCH",
+        headers: Dusono.getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (r.ok) {
+        alert("Pedido atualizado com sucesso.");
+        Dusono.closeModal("modalPedido");
+        carregarDados();
+      } else {
+        alert(`HTTP ${r.status}: ${await r.text()}`);
+      }
+    }
+
+    async function alterarStatusRapido(novoStatus) {
+      if (!selecionado) return alert("Selecione um pedido na tabela.");
+      if (novoStatus === "Cancelado" && !confirm(`Deseja realmente cancelar o pedido ${selecionado.numero || selecionado.id}?`)) return;
+      const r = await fetch(Dusono.apiUrl(`/api/v1/pedidos/${selecionado.id}/`), {
+        method: "PATCH",
+        headers: Dusono.getHeaders(),
+        body: JSON.stringify({ status: novoStatus }),
+      });
+      if (r.ok) carregarDados();
+      else alert(`HTTP ${r.status}: ${await r.text()}`);
+    }
+
+    document.getElementById("mpStatus").addEventListener("change", atualizarVisibilidadeNfe);
+    document.getElementById("inpBusca").addEventListener("input", renderTabela);
+    document.getElementById("selStatus").addEventListener("change", carregarDados);
+    document.getElementById("chkData").addEventListener("change", carregarDados);
+    document.getElementById("inpData").addEventListener("change", () => { if (document.getElementById("chkData").checked) carregarDados(); });
+    document.getElementById("inpData").value = Dusono.hojeISO();
+
+    const agora = new Date();
+    document.getElementById("lblSaudacao").textContent = `${Dusono.saudacaoPorHora(agora.getHours())}, ${session.username}.`;
+    document.getElementById("lblData").textContent = Dusono.formatarDataExtenso(agora);
+    carregarDados();
+  </script>
+</body>
+</html>

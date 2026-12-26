@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Du'sono - Parceiros / Lojas</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    :root {
+      --ds-navy: #1B2380;
+      --ds-navy-dark: #111657;
+      --ds-bg: #EEF2F8;
+      --ds-card: #FFFFFF;
+      --ds-border: #CBD5E1;
+      --ds-text: #0F172A;
+      --ds-muted: #64748B;
+      --ds-ok-bg: #DCFCE7;
+      --ds-ok-text: #166534;
+      --ds-danger-bg: #FEE2E2;
+      --ds-danger-text: #991B1B;
+    }
+
+    body {
+      background: var(--ds-bg);
+      color: var(--ds-text);
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    .menubar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      background: var(--ds-navy);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(17, 22, 87, 0.18);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      flex-wrap: wrap;
+    }
+
+    .menubar button {
+      background: rgba(255, 255, 255, 0.08);
+      color: #F8FAFC;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .menubar button:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .menubar button.active {
+      background: #FFFFFF;
+      color: var(--ds-navy);
+      border-color: #FFFFFF;
+    }
+
+    .menubar .spacer { flex: 1; }
+
+    .app-shell {
+      max-width: 1280px;
+      margin: 18px auto 28px;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--ds-card);
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      box-shadow: 0 6px 20px rgba(27, 35, 128, 0.06);
+    }
+
+    .module-card {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .mod-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid #E2E8F0;
+      padding-bottom: 14px;
+    }
+
+    .mod-title {
+      margin: 0;
+      font-size: 20px;
+      color: var(--ds-navy);
+    }
+
+    .mod-sub {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--ds-muted);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-card {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ds-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-value {
+      margin-top: 4px;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ds-navy);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--ds-border);
+      background: #FFFFFF;
+      color: var(--ds-text);
+    }
+
+    .btn-primary {
+      background: var(--ds-navy);
+      border-color: var(--ds-navy);
+      color: #FFFFFF;
+    }
+
+    .btn-light {
+      background: #F1F5F9;
+      border-color: #CBD5E1;
+      color: #0F172A;
+    }
+
+    .btn-outline {
+      background: #FFFFFF;
+      border-color: var(--ds-navy);
+      color: var(--ds-navy);
+    }
+
+    .btn-danger {
+      background: #DC2626;
+      border-color: #DC2626;
+      color: #FFFFFF;
+    }
+
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .filter-bar input,
+    .filter-bar select {
+      padding: 9px 12px;
+      border: 1px solid var(--ds-border);
+      border-radius: 8px;
+      font-size: 13px;
+      background: #FFFFFF;
+    }
+
+    .filter-bar .grow {
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      background: #F1F5F9;
+      color: var(--ds-navy-dark);
+      font-weight: 700;
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid #CBD5E1;
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #E2E8F0;
+      vertical-align: middle;
+    }
+
+    tbody tr {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    tbody tr:hover { background: #F8FAFF; }
+    tbody tr.selected { background: #E0E7FF; }
+
+    .text-right { text-align: right; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge-ok { background: var(--ds-ok-bg); color: var(--ds-ok-text); }
+    .badge-danger { background: var(--ds-danger-bg); color: var(--ds-danger-text); }
+
+    .footer-card {
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--ds-muted);
+      flex-wrap: wrap;
+    }
+
+    .footer-greeting { font-weight: 600; color: var(--ds-text); }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      opacity: 1;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 780px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      background: #FFFFFF;
+      border-radius: 16px;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+      overflow: hidden;
+      transform: translateY(10px) scale(0.985);
+      transition: transform 0.2s ease;
+    }
+
+    .modal-backdrop.open .modal {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 22px;
+      background: linear-gradient(135deg, var(--ds-navy) 0%, var(--ds-navy-dark) 100%);
+      color: #FFFFFF;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .modal-body {
+      padding: 20px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-section-title {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ds-navy);
+      border-bottom: 1px solid #E2E8F0;
+      padding-bottom: 6px;
+      margin: 0 0 10px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field.span-2 {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .field input[type="text"],
+    .field input[type="password"],
+    .field input[type="number"],
+    .modal input[type="password"],
+    .modal input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 9px 11px;
+      border: 1px solid var(--ds-border);
+      border-radius: 9px;
+      font-size: 13px;
+      color: var(--ds-text);
+      background: #FFFFFF;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .field input:focus,
+    .modal input:focus {
+      outline: none;
+      border-color: var(--ds-navy);
+      box-shadow: 0 0 0 3px rgba(27, 35, 128, 0.12);
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+    }
+
+    .switch-row strong {
+      font-size: 13px;
+      color: var(--ds-text);
+      display: block;
+    }
+
+    .switch-row span {
+      font-size: 12px;
+      color: var(--ds-muted);
+    }
+
+    .input-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .input-group input {
+      flex: 1;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 14px 22px;
+      background: #F8FAFC;
+      border-top: 1px solid #E2E8F0;
+      flex-wrap: wrap;
+    }
+
+    .modal-alert {
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      display: none;
+    }
+
+    .modal-alert.error {
+      display: block;
+      background: #FEF2F2;
+      color: #991B1B;
+      border: 1px solid #FECACA;
+    }
+
+    @media (max-width: 640px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .field.span-2 { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="menubar">
+    <button onclick="location.href='admin.html'">Home</button>
+    <button class="active">Parceiros</button>
+    <button onclick="location.href='admin_vendas.html'">Vendas diárias</button>
+    <button onclick="location.href='admin_pedidos.html'">Pedidos</button>
+    <button onclick="location.href='admin_produtos.html'">Produtos</button>
+    <button onclick="location.href='admin_estoques.html'">Estoques</button>
+    <button onclick="carregarDados()">Refresh</button>
+    <span class="spacer"></span>
+    <button onclick="location.href='login.html'">Trocar utilizador</button>
+  </nav>
+
+  <div class="app-shell">
+    <main class="card module-card">
+      <div class="mod-header">
+        <div>
+          <h1 class="mod-title">Administração — Parceiros / Lojas</h1>
+          <p class="mod-sub">Cadastro completo, senhas, API Keys, crédito e bloqueio de acesso.</p>
+        </div>
+        <button class="btn btn-outline" onclick="carregarDados()">Atualizar</button>
+      </div>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total de parceiros</div>
+          <div class="kpi-value" id="kpiTotal">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Ativos / Bloqueados</div>
+          <div class="kpi-value" id="kpiStatus">0 / 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Limite total</div>
+          <div class="kpi-value" id="kpiLimite">R$ 0,00</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Crédito disponível</div>
+          <div class="kpi-value" id="kpiDisponivel">R$ 0,00</div>
+        </div>
+      </section>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="abrirFormParceiro(null)">+ Novo parceiro</button>
+        <button class="btn btn-light" onclick="editarSelecionado()">Editar</button>
+        <button class="btn btn-danger" onclick="alternarStatusAcesso()">Bloquear / Ativar</button>
+        <button class="btn btn-outline" onclick="abrirResetSenha()">Redefinir senha</button>
+        <button class="btn btn-outline" onclick="gerarApiKey()">Gerar / Rotacionar API Key</button>
+        <button class="btn btn-danger" onclick="revogarKeys()">Revogar Keys</button>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" id="inpBusca" class="grow" placeholder="Buscar por nome, CNPJ, cidade, login ou responsável..." />
+        <select id="selStatus">
+          <option value="todos">Todos os status</option>
+          <option value="ativos">Apenas ativos</option>
+          <option value="bloqueados">Apenas bloqueados</option>
+        </select>
+        <span id="lblStatus" style="font-size:12px; font-weight:700; color:var(--ds-navy);">0 parceiros</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Loja / Nome fantasia</th>
+              <th>CNPJ</th>
+              <th>Cidade/UF</th>
+              <th>Login</th>
+              <th class="text-right">Limite</th>
+              <th class="text-right">Usado</th>
+              <th class="text-right">Disponível</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyParceiros"></tbody>
+        </table>
+      </div>
+    </main>
+
+    <footer class="card footer-card">
+      <span class="footer-greeting" id="lblSaudacao"></span>
+      <span class="zzzz-loader" id="zzzzLoader"><span id="zzzzText">Carregando</span> <span class="zzzz-anim">ZZzzzZZZZ</span></span>
+      <span class="footer-date" id="lblData"></span>
+    </footer>
+  </div>
+
+  <!-- Modal Form Parceiro -->
+  <div class="modal-backdrop" id="modalParceiro" role="dialog" aria-modal="true" aria-labelledby="mpTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="mpTitle">Novo Parceiro</h2>
+        <button type="button" class="modal-close" onclick="fecharModal('modalParceiro')" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-alert" id="mpAlert"></div>
+
+        <div>
+          <h3 class="modal-section-title">Dados da Loja</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="pNomeFantasia">Nome fantasia *</label>
+              <input type="text" id="pNomeFantasia" placeholder="Ex.: Colchões Centro" />
+            </div>
+            <div class="field">
+              <label for="pRazao">Razão social</label>
+              <input type="text" id="pRazao" placeholder="Razão social completa" />
+            </div>
+            <div class="field">
+              <label for="pCnpj">CNPJ</label>
+              <input type="text" id="pCnpj" placeholder="00.000.000/0000-00" />
+            </div>
+            <div class="field">
+              <label for="pEmail">E-mail</label>
+              <input type="text" id="pEmail" placeholder="loja@exemplo.com.br" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="modal-section-title">Contato e Endereço</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="pResp">Responsável</label>
+              <input type="text" id="pResp" />
+            </div>
+            <div class="field">
+              <label for="pTelResp">Tel. responsável</label>
+              <input type="text" id="pTelResp" />
+            </div>
+            <div class="field">
+              <label for="pTel">Telefone</label>
+              <input type="text" id="pTel" />
+            </div>
+            <div class="field">
+              <label for="pWhats">WhatsApp</label>
+              <input type="text" id="pWhats" />
+            </div>
+            <div class="field span-2">
+              <label for="pEnd">Endereço</label>
+              <input type="text" id="pEnd" placeholder="Rua, número, bairro" />
+            </div>
+            <div class="field">
+              <label for="pCidade">Cidade</label>
+              <input type="text" id="pCidade" />
+            </div>
+            <div class="form-grid" style="gap:10px;">
+              <div class="field">
+                <label for="pCep">CEP</label>
+                <input type="text" id="pCep" />
+              </div>
+              <div class="field">
+                <label for="pUf">UF</label>
+                <input type="text" id="pUf" maxlength="2" placeholder="GO" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="modal-section-title">Acesso e Crédito</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="pLogin">Login *</label>
+              <input type="text" id="pLogin" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="pSenha">Senha inicial / nova</label>
+              <div class="input-group">
+                <input type="password" id="pSenha" placeholder="Mínimo 6 caracteres" autocomplete="new-password" />
+                <button type="button" class="btn btn-light" onclick="toggleSenha('pSenha', this)">Ver</button>
+              </div>
+            </div>
+            <div class="field span-2">
+              <label for="pLimite">Limite de crédito (R$)</label>
+              <input type="number" id="pLimite" step="0.01" min="0" value="0" />
+            </div>
+          </div>
+
+          <div class="switch-row" style="margin-top:12px;">
+            <div>
+              <strong>Parceiro ativo</strong>
+              <span>Permite login e realização de pedidos no sistema.</span>
+            </div>
+            <input type="checkbox" id="pAtivo" checked style="width:18px; height:18px; cursor:pointer;" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="fecharModal('modalParceiro')">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btnSalvarParceiro" onclick="salvarParceiro()">Salvar parceiro</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Reset Senha -->
+  <div class="modal-backdrop" id="modalSenha" role="dialog" aria-modal="true" aria-labelledby="msTitle">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <h2 class="modal-title" id="msTitle">Redefinir senha</h2>
+        <button type="button" class="modal-close" onclick="fecharModal('modalSenha')" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-alert" id="msAlert"></div>
+        <p class="mod-sub" style="margin:0;">Digite a nova senha para este parceiro (mínimo 6 caracteres).</p>
+        <div class="field">
+          <label for="rsNova">Nova senha</label>
+          <div class="input-group">
+            <input type="password" id="rsNova" placeholder="Nova senha" autocomplete="new-password" />
+            <button type="button" class="btn btn-light" onclick="toggleSenha('rsNova', this)">Ver</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="rsConf">Confirmar nova senha</label>
+          <input type="password" id="rsConf" placeholder="Confirmar nova senha" autocomplete="new-password" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="fecharModal('modalSenha')">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="salvarSenha()">Salvar senha</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal API Key -->
+  <div class="modal-backdrop" id="modalKey" role="dialog" aria-modal="true" aria-labelledby="mkTitle">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-header">
+        <h2 class="modal-title" id="mkTitle">API Key</h2>
+        <button type="button" class="modal-close" onclick="fecharModal('modalKey')" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="mod-sub" style="margin:0;">Copie a API Key abaixo agora. Por segurança, ela não será exibida novamente.</p>
+        <div class="field">
+          <label for="mkValue">Chave gerada</label>
+          <div class="input-group">
+            <input type="text" id="mkValue" readonly style="font-family:Consolas,monospace; border-color:var(--ds-navy); background:#F8FAFC;" />
+            <button type="button" class="btn btn-primary" id="btnCopiarKey" onclick="copiarKey()">Copiar</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="fecharModal('modalKey')">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="common.js"></script>
+  <script>
+    let parceiros = [];
+    let selecionado = null;
+    let editandoId = null;
+
+    function abrirModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add("open");
+      const firstInput = el.querySelector("input:not([readonly]):not([type='checkbox'])");
+      if (firstInput) setTimeout(() => firstInput.focus(), 60);
+    }
+
+    function fecharModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove("open");
+    }
+
+    function setModalAlert(id, msg) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (msg) {
+        el.textContent = msg;
+        el.classList.add("error");
+      } else {
+        el.textContent = "";
+        el.classList.remove("error");
+      }
+    }
+
+    function toggleSenha(inputId, btn) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const isPass = inp.type === "password";
+      inp.type = isPass ? "text" : "password";
+      btn.textContent = isPass ? "Ocultar" : "Ver";
+    }
+
+    function copiarKey() {
+      const val = document.getElementById("mkValue").value;
+      if (!val) return;
+      navigator.clipboard?.writeText(val).catch(() => {});
+      const btn = document.getElementById("btnCopiarKey");
+      const prev = btn.textContent;
+      btn.textContent = "Copiado!";
+      setTimeout(() => { btn.textContent = prev; }, 1600);
+    }
+
+    document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+      backdrop.addEventListener("click", e => {
+        if (e.target === backdrop) fecharModal(backdrop.id);
+      });
+    });
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        document.querySelectorAll(".modal-backdrop.open").forEach(m => fecharModal(m.id));
+      }
+    });
+
+    function atualizarKpis() {
+      const total = parceiros.length;
+      const ativos = parceiros.filter(p => p.ativo !== false).length;
+      const bloqueados = total - ativos;
+      const limiteTotal = parceiros.reduce((acc, p) => acc + Dusono.toFloat(p.limite_credito, 0), 0);
+      const dispTotal = parceiros.reduce((acc, p) => {
+        const lim = Dusono.toFloat(p.limite_credito, 0);
+        const usado = Dusono.toFloat(p.credito_usado, 0);
+        const disp = p.credito_disponivel !== undefined && p.credito_disponivel !== null
+          ? Dusono.toFloat(p.credito_disponivel, Math.max(0, lim - usado))
+          : Math.max(0, lim - usado);
+        return acc + disp;
+      }, 0);
+
+      document.getElementById("kpiTotal").textContent = String(total);
+      document.getElementById("kpiStatus").textContent = `${ativos} / ${bloqueados}`;
+      document.getElementById("kpiLimite").textContent = Dusono.fmtBRL(limiteTotal);
+      document.getElementById("kpiDisponivel").textContent = Dusono.fmtBRL(dispTotal);
+    }
+
+    async function fetchComFallbackBarra(pathSemBarra, options = {}) {
+      let r = await fetch(Dusono.apiUrl(pathSemBarra), options);
+      if (r.status === 404) {
+        r = await fetch(Dusono.apiUrl(`${pathSemBarra}/`), options);
+      }
+      return r;
+    }
+
+    async function carregarDados() {
+      Dusono.setLoading(true, "Carregando parceiros");
+      try {
+        const r = await fetchComFallbackBarra("/api/v1/parceiros", { headers: Dusono.getHeaders() });
+        if (!r.ok) {
+          document.getElementById("lblStatus").textContent = `API indisponível (HTTP ${r.status})`;
+          parceiros = [];
+        } else {
+          parceiros = Dusono.extrairLista(await r.json());
+        }
+      } catch (e) {
+        document.getElementById("lblStatus").textContent = `API indisponível (${e.message})`;
+        parceiros = [];
+      } finally {
+        Dusono.setLoading(false);
+        if (selecionado && !parceiros.some(p => p.id === selecionado.id)) selecionado = null;
+        atualizarKpis();
+        renderTabela();
+      }
+    }
+
+    function renderTabela() {
+      const termo = document.getElementById("inpBusca").value.trim().toLowerCase();
+      const filtroStatus = document.getElementById("selStatus").value;
+
+      const lista = parceiros.filter(p => {
+        const ativo = p.ativo !== false;
+        if (filtroStatus === "ativos" && !ativo) return false;
+        if (filtroStatus === "bloqueados" && ativo) return false;
+        if (!termo) return true;
+        return ["nome_fantasia","nome","razao_social","cnpj","cidade","estado","login","responsavel"]
+          .map(k => String(p[k] || "")).join(" ").toLowerCase().includes(termo);
+      });
+
+      const tbody = document.getElementById("tbodyParceiros");
+      if (!lista.length) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--ds-muted); padding:20px;">Nenhum parceiro encontrado.</td></tr>`;
+        document.getElementById("lblStatus").textContent = "0 parceiro(s)";
+        return;
+      }
+
+      tbody.innerHTML = lista.map(p => {
+        const ativo = p.ativo !== false;
+        const sel = selecionado && selecionado.id === p.id ? "selected" : "";
+        const lim = Dusono.toFloat(p.limite_credito, 0);
+        const usado = Dusono.toFloat(p.credito_usado, 0);
+        const disp = p.credito_disponivel !== undefined && p.credito_disponivel !== null
+          ? Dusono.toFloat(p.credito_disponivel, Math.max(0, lim - usado))
+          : Math.max(0, lim - usado);
+
+        return `
+          <tr class="${sel}" onclick="selecionar(${p.id})" ondblclick="editarSelecionado()">
+            <td>${p.id ?? ""}</td>
+            <td><strong>${Dusono.escapeHtml(p.nome_fantasia || p.nome || p.razao_social || "—")}</strong></td>
+            <td>${Dusono.escapeHtml(p.cnpj || "—")}</td>
+            <td>${Dusono.escapeHtml([p.cidade, p.estado].filter(Boolean).join(" - ") || "—")}</td>
+            <td>${Dusono.escapeHtml(p.login || "—")}</td>
+            <td class="text-right">${Dusono.fmtBRL(lim)}</td>
+            <td class="text-right">${Dusono.fmtBRL(usado)}</td>
+            <td class="text-right">${Dusono.fmtBRL(disp)}</td>
+            <td><span class="badge ${ativo ? 'badge-ok' : 'badge-danger'}">${ativo ? 'Ativo' : 'Bloqueado'}</span></td>
+          </tr>
+        `;
+      }).join("");
+      document.getElementById("lblStatus").textContent = `${lista.length} parceiro(s)`;
+    }
+
+    function selecionar(id) {
+      selecionado = parceiros.find(p => p.id === id) || null;
+      renderTabela();
+    }
+
+    function exigirSelecao() {
+      if (!selecionado) {
+        alert("Selecione um parceiro na tabela.");
+        return false;
+      }
+      return true;
+    }
+
+    function abrirFormParceiro(dados) {
+      editandoId = dados ? dados.id : null;
+      setModalAlert("mpAlert", "");
+      document.getElementById("mpTitle").textContent = editandoId ? `Editar Parceiro #${editandoId}` : "Novo Parceiro";
+      document.getElementById("pNomeFantasia").value = dados?.nome_fantasia || dados?.nome || "";
+      document.getElementById("pRazao").value = dados?.razao_social || "";
+      document.getElementById("pCnpj").value = dados?.cnpj || "";
+      document.getElementById("pResp").value = dados?.responsavel || "";
+      document.getElementById("pTelResp").value = dados?.telefone_responsavel || "";
+      document.getElementById("pTel").value = dados?.telefone || "";
+      document.getElementById("pWhats").value = dados?.whatsapp || "";
+      document.getElementById("pEmail").value = dados?.email || "";
+      document.getElementById("pEnd").value = dados?.endereco || "";
+      document.getElementById("pCidade").value = dados?.cidade || "";
+      document.getElementById("pCep").value = dados?.cep || "";
+      document.getElementById("pUf").value = dados?.estado || "";
+      document.getElementById("pLogin").value = dados?.login || "";
+      document.getElementById("pSenha").value = "";
+      document.getElementById("pSenha").type = "password";
+      document.getElementById("pSenha").placeholder = editandoId ? "Deixe em branco para manter" : "Mínimo 6 caracteres";
+      document.getElementById("pLimite").value = Dusono.toFloat(dados?.limite_credito, 0);
+      document.getElementById("pAtivo").checked = dados ? dados.ativo !== false : true;
+      abrirModal("modalParceiro");
+    }
+
+    function editarSelecionado() {
+      if (exigirSelecao()) abrirFormParceiro(selecionado);
+    }
+
+    async function salvarParceiro() {
+      const nome = document.getElementById("pNomeFantasia").value.trim();
+      const login = document.getElementById("pLogin").value.trim();
+      const senha = document.getElementById("pSenha").value.trim();
+      if (!nome) return setModalAlert("mpAlert", "Informe o Nome fantasia do parceiro.");
+      if (!login) return setModalAlert("mpAlert", "Informe o Login do parceiro.");
+      if (!editandoId && senha.length < 6) return setModalAlert("mpAlert", "Informe uma senha inicial com pelo menos 6 caracteres.");
+      if (editandoId && senha && senha.length < 6) return setModalAlert("mpAlert", "A nova senha deve ter pelo menos 6 caracteres.");
+
+      const btn = document.getElementById("btnSalvarParceiro");
+      btn.disabled = true;
+
+      const payload = {
+        nome_fantasia: nome,
+        nome,
+        razao_social: document.getElementById("pRazao").value.trim() || nome,
+        cnpj: document.getElementById("pCnpj").value.trim(),
+        responsavel: document.getElementById("pResp").value.trim(),
+        telefone_responsavel: document.getElementById("pTelResp").value.trim(),
+        telefone: document.getElementById("pTel").value.trim(),
+        whatsapp: document.getElementById("pWhats").value.trim(),
+        email: document.getElementById("pEmail").value.trim(),
+        endereco: document.getElementById("pEnd").value.trim(),
+        cidade: document.getElementById("pCidade").value.trim(),
+        cep: document.getElementById("pCep").value.trim(),
+        estado: document.getElementById("pUf").value.trim().toUpperCase(),
+        login,
+        limite_credito: Math.round(Dusono.toFloat(document.getElementById("pLimite").value, 0) * 100) / 100,
+        ativo: document.getElementById("pAtivo").checked,
+      };
+      if (senha) payload.senha = senha;
+
+      try {
+        const path = editandoId ? `/api/v1/parceiros/${editandoId}` : "/api/v1/parceiros";
+        const r = await fetchComFallbackBarra(path, {
+          method: editandoId ? "PATCH" : "POST",
+          headers: Dusono.getHeaders(),
+          body: JSON.stringify(payload),
+        });
+        if (r.ok) {
+          fecharModal("modalParceiro");
+          alert(editandoId ? "Parceiro atualizado com sucesso." : "Parceiro cadastrado com sucesso.");
+          carregarDados();
+        } else {
+          setModalAlert("mpAlert", `HTTP ${r.status}: ${await r.text()}`);
+        }
+      } catch (e) {
+        setModalAlert("mpAlert", `Erro de conexão: ${e.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function alternarStatusAcesso() {
+      if (!exigirSelecao()) return;
+      const novo = selecionado.ativo === false;
+      const nome = selecionado.nome_fantasia || selecionado.nome || `#${selecionado.id}`;
+      if (!confirm(`Deseja ${novo ? "ativar" : "bloquear"} o acesso do parceiro '${nome}'?`)) return;
+      const r = await fetchComFallbackBarra(`/api/v1/parceiros/${selecionado.id}`, {
+        method: "PATCH",
+        headers: Dusono.getHeaders(),
+        body: JSON.stringify({ ativo: novo }),
+      });
+      if (r.ok) {
+        alert(`Acesso ${novo ? "ativado" : "bloqueado"}.`);
+        carregarDados();
+      } else {
+        alert(`HTTP ${r.status}: ${await r.text()}`);
+      }
+    }
+
+    function abrirResetSenha() {
+      if (!exigirSelecao()) return;
+      setModalAlert("msAlert", "");
+      document.getElementById("msTitle").textContent = `Redefinir senha — ${selecionado.nome_fantasia || selecionado.nome}`;
+      document.getElementById("rsNova").value = "";
+      document.getElementById("rsConf").value = "";
+      abrirModal("modalSenha");
+    }
+
+    async function salvarSenha() {
+      const s1 = document.getElementById("rsNova").value.trim();
+      const s2 = document.getElementById("rsConf").value.trim();
+      if (s1.length < 6) return setModalAlert("msAlert", "A senha deve ter pelo menos 6 caracteres.");
+      if (s1 !== s2) return setModalAlert("msAlert", "A confirmação não confere com a nova senha.");
+      const r = await fetchComFallbackBarra(`/api/v1/parceiros/${selecionado.id}`, {
+        method: "PATCH",
+        headers: Dusono.getHeaders(),
+        body: JSON.stringify({ senha: s1 }),
+      });
+      if (r.ok) {
+        fecharModal("modalSenha");
+        alert("Senha redefinida com sucesso.");
+      } else {
+        setModalAlert("msAlert", `HTTP ${r.status}: ${await r.text()}`);
+      }
+    }
+
+    async function gerarApiKey() {
+      if (!exigirSelecao()) return;
+      const nome = selecionado.nome_fantasia || selecionado.nome || `#${selecionado.id}`;
+      if (!confirm(`Isso irá gerar uma nova API Key para '${nome}' (e substituir a atual). Continuar?`)) return;
+      const r = await fetchComFallbackBarra(`/api/v1/parceiros/${selecionado.id}/api-key`, {
+        method: "POST",
+        headers: Dusono.getHeaders(),
+      });
+      if (r.ok) {
+        const body = await r.json();
+        document.getElementById("mkTitle").textContent = `API Key — ${nome}`;
+        document.getElementById("mkValue").value = body.api_key || "";
+        abrirModal("modalKey");
+      } else {
+        alert(`HTTP ${r.status}: ${await r.text()}`);
+      }
+    }
+
+    async function revogarKeys() {
+      if (!exigirSelecao()) return;
+      const nome = selecionado.nome_fantasia || selecionado.nome || `#${selecionado.id}`;
+      if (!confirm(`Desativar todas as API Keys de '${nome}'?`)) return;
+      const r = await fetchComFallbackBarra(`/api/v1/parceiros/${selecionado.id}/api-key/revogar`, {
+        method: "POST",
+        headers: Dusono.getHeaders(),
+      });
+      if (r.ok) alert(`API Keys de '${nome}' revogadas.`);
+      else alert(`HTTP ${r.status}: ${await r.text()}`);
+    }
+
+    document.getElementById("inpBusca").addEventListener("input", renderTabela);
+    document.getElementById("selStatus").addEventListener("change", renderTabela);
+    const agora = new Date();
+    document.getElementById("lblSaudacao").textContent = `${Dusono.saudacaoPorHora(agora.getHours())}, ${Dusono.getSession().username}.`;
+    document.getElementById("lblData").textContent = Dusono.formatarDataExtenso(agora);
+    carregarDados();
+  </script>
+</body>
+</html>

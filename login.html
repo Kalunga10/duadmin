@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Du'sono - Acesso ao Sistema de Pedidos</title>
+  <style>
+    :root {
+      --primary: #1B2380;
+      --primary-hover: #141A63;
+      --primary-light: #E8EAF6;
+      --glow: #5C6BC0;
+      --text: #1E293B;
+      --text-muted: #64748B;
+      --bg: #F4F6FA;
+      --white: #FFFFFF;
+      --border: #CBD5E1;
+      --border-light: #E2E8F0;
+      --error: #DC2626;
+      --success: #16A34A;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+    }
+
+    /* Card principal */
+    .card {
+      background-color: var(--white);
+      border-radius: 16px;
+      border: 1px solid var(--border-light);
+      box-shadow: 0 8px 25px rgba(27, 35, 128, 0.12);
+      width: 100%;
+      max-width: 460px;
+      padding: 32px 32px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Logo com efeito Shimmer (varredura de brilho) */
+    .logo-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 76px;
+    }
+
+    .shimmer-logo {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-radius: 8px;
+      max-width: 300px;
+      max-height: 96px;
+    }
+
+    .shimmer-logo img {
+      max-width: 300px;
+      max-height: 96px;
+      width: auto;
+      height: auto;
+      display: block;
+    }
+
+    .logo-fallback {
+      color: var(--primary);
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      padding: 8px 16px;
+    }
+
+    .shimmer-logo::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        115deg,
+        transparent 0%,
+        transparent 30%,
+        rgba(92, 107, 192, 0.15) 42%,
+        rgba(255, 255, 255, 0.65) 50%,
+        rgba(92, 107, 192, 0.15) 58%,
+        transparent 70%,
+        transparent 100%
+      );
+      transform: translateX(-120%);
+      animation: shimmerSweep 2.6s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-120%); }
+      100% { transform: translateX(120%); }
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 500;
+      text-align: center;
+      margin-top: 6px;
+    }
+
+    /* Seletor de Perfil */
+    .profile-box {
+      background-color: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .radio-profile {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .radio-profile input[type="radio"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      background-color: var(--white);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .radio-profile input[type="radio"]:checked {
+      border: 5px solid var(--primary);
+    }
+
+    /* Status da Key / URL */
+    .key-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .status-label {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .status-ok {
+      color: var(--success);
+    }
+
+    .status-pending {
+      color: var(--error);
+    }
+
+    .btn-key {
+      background-color: var(--primary-light);
+      color: var(--primary);
+      border: 1px solid #C5CAE9;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background-color 0.15s;
+    }
+
+    .btn-key:hover {
+      background-color: #D1D9FF;
+    }
+
+    /* Campos do Formulário */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      background-color: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 13px;
+      color: var(--text);
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus {
+      border-color: var(--primary);
+      background-color: var(--white);
+    }
+
+    .input-with-eye {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+
+    .btn-eye {
+      width: 42px;
+      flex-shrink: 0;
+      background-color: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+    }
+
+    .btn-eye:hover,
+    .btn-eye.active {
+      background-color: var(--primary-light);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* Link Resetar Senha */
+    .reset-row {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .link-reset {
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      background: none;
+      border: none;
+      font-family: inherit;
+    }
+
+    .link-reset:hover {
+      text-decoration: underline;
+    }
+
+    /* Botão Entrar */
+    .btn-login {
+      width: 100%;
+      background-color: var(--primary);
+      color: var(--white);
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      font-family: inherit;
+      margin-top: 6px;
+      transition: background-color 0.15s;
+    }
+
+    .btn-login:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-login:disabled {
+      background-color: #94A3B8;
+      cursor: not-allowed;
+    }
+
+    /* Feedback */
+    .feedback {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--error);
+      min-height: 18px;
+      white-space: pre-line;
+      word-break: break-word;
+    }
+
+    .feedback.success {
+      color: var(--success);
+    }
+
+    /* Modal API / Key */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background-color: var(--white);
+      border-radius: 12px;
+      border: 1px solid var(--border-light);
+      width: 100%;
+      max-width: 460px;
+      padding: 22px 24px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-title {
+      color: var(--primary);
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal-desc {
+      color: var(--text-muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .btn-cancel {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 13px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-cancel:hover {
+      background-color: #F1F5F9;
+      color: var(--text);
+    }
+
+    .btn-save {
+      background-color: var(--primary);
+      color: var(--white);
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-save:hover {
+      background-color: var(--primary-hover);
+    }
+  </style>
+</head>
+<body>
+
+  <main class="card">
+    <!-- Logo com Shimmer -->
+    <div class="logo-container">
+      <div class="shimmer-logo" id="logoWrap">
+        <img src="img/logo_dusono.png" alt="DU'SONO" id="logoImg" onerror="handleLogoError()" />
+        <div class="logo-fallback" id="logoFallback" style="display: none;">DU'SONO</div>
+      </div>
+    </div>
+
+    <p class="subtitle">Faça login para acessar o sistema</p>
+
+    <!-- Seletor de Perfil -->
+    <div class="profile-box">
+      <label class="radio-profile">
+        <input type="radio" name="perfil" value="logista" id="radioLogista" checked />
+        <span>Logista</span>
+      </label>
+      <label class="radio-profile">
+        <input type="radio" name="perfil" value="fabrica" id="radioFabrica" />
+        <span>Fábrica</span>
+      </label>
+    </div>
+
+    <!-- Status API Key / URL -->
+    <div class="key-row">
+      <span class="status-label status-pending" id="lblKeyStatus">● Key pendente</span>
+      <button type="button" class="btn-key" id="btnKey">🔑 Informar Key / URL</button>
+    </div>
+
+    <!-- Formulário -->
+    <form id="loginForm" autocomplete="on" style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="field-group">
+        <label class="field-label" for="inputUser" id="lblUser">Usuário / E-mail</label>
+        <input type="text" id="inputUser" placeholder="Digite seu usuário ou e-mail" />
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="inputPass">Senha</label>
+        <div class="input-with-eye">
+          <input type="password" id="inputPass" placeholder="Digite sua senha" />
+          <button type="button" class="btn-eye" id="btnEyePass" title="Mostrar">👁</button>
+        </div>
+      </div>
+
+      <div class="reset-row">
+        <button type="button" class="link-reset" id="btnResetPassword">
+          Esqueceu ou deseja resetar a senha?
+        </button>
+      </div>
+
+      <button type="submit" class="btn-login" id="btnLogin">ENTRAR</button>
+    </form>
+
+    <div class="feedback" id="lblFeedback"></div>
+  </main>
+
+  <!-- Modal Configurar API / Key -->
+  <div class="modal-backdrop" id="modalConfig">
+    <div class="modal">
+      <h2 class="modal-title" id="modalTitle">Conexão com a API (URL e Key)</h2>
+      <p class="modal-desc" id="modalDesc">
+        Informe a URL da API (local ou Render) e a chave fornecida para este terminal.
+      </p>
+
+      <div class="field-group">
+        <label class="field-label" for="cfgUrl">URL da API</label>
+        <input type="text" id="cfgUrl" placeholder="Ex: https://dupedidos.onrender.com ou http://127.0.0.1:8000" />
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="cfgKey">Chave de Acesso (API Key)</label>
+        <div class="input-with-eye">
+          <input type="password" id="cfgKey" placeholder="Ex: ds_live_98a7s9d87a9sd87a..." />
+          <button type="button" class="btn-eye" id="btnEyeKey" title="Mostrar">👁</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" id="btnCancelConfig">Cancelar</button>
+        <button type="button" class="btn-save" id="btnSaveConfig">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_API_LOGIN_URL = "http://127.0.0.1:8000/api/v1/login";
+    const RESET_PASSWORD_URL = "https://seu-sistema.com.br/resetar-senha";
+    const ADMIN_PAGE_URL = "admin.html";
+    const PRINCIPAL_PAGE_URL = "principal.html";
+
+    const state = {
+      perfil: "logista",
+      apiKey: "",
+      apiUrl: DEFAULT_API_LOGIN_URL,
+    };
+
+    function handleLogoError() {
+      document.getElementById("logoImg").style.display = "none";
+      document.getElementById("logoFallback").style.display = "block";
+    }
+
+    function normalizeLoginUrl(url) {
+      let clean = (url || "").trim().replace(/\/+$/, "");
+      if (!clean) return DEFAULT_API_LOGIN_URL;
+      if (clean.endsWith("/api/v1/login")) return clean;
+      if (clean.endsWith("/api/v1")) return `${clean}/login`;
+      return `${clean}/api/v1/login`;
+    }
+
+    function getBaseUrl(loginUrl) {
+      return normalizeLoginUrl(loginUrl).replace(/\/api\/v1\/login$/, "").replace(/\/+$/, "");
+    }
+
+    function getKeyStorageName(perfil) {
+      return perfil === "fabrica" ? "dusono_api_key_fabrica" : "dusono_api_key_logista";
+    }
+
+    function getUrlStorageName(perfil) {
+      return perfil === "fabrica" ? "dusono_api_url_fabrica" : "dusono_api_url_logista";
+    }
+
+    function loadConfigForProfile() {
+      let keyVal = (localStorage.getItem(getKeyStorageName(state.perfil)) || "").trim();
+      if (!keyVal && state.perfil === "logista") {
+        keyVal = (localStorage.getItem("dusono_api_key") || "").trim();
+      }
+      state.apiKey = keyVal;
+
+      let urlVal = (localStorage.getItem(getUrlStorageName(state.perfil)) || "").trim();
+      if (!urlVal) {
+        urlVal = (localStorage.getItem("dusono_api_url") || "").trim();
+      }
+      state.apiUrl = normalizeLoginUrl(urlVal || DEFAULT_API_LOGIN_URL);
+    }
+
+    function saveConfigForProfile(key, url) {
+      const cleanKey = (key || "").trim();
+      const cleanUrl = normalizeLoginUrl(url);
+      state.apiKey = cleanKey;
+      state.apiUrl = cleanUrl;
+      localStorage.setItem(getKeyStorageName(state.perfil), cleanKey);
+      localStorage.setItem(getUrlStorageName(state.perfil), cleanUrl);
+      localStorage.setItem("dusono_api_url", cleanUrl);
+      if (state.perfil === "logista") {
+        localStorage.setItem("dusono_api_key", cleanKey);
+      }
+    }
+
+    function applyProfileLabels() {
+      const lblUser = document.getElementById("lblUser");
+      const inputUser = document.getElementById("inputUser");
+      if (state.perfil === "fabrica") {
+        lblUser.textContent = "Usuário da Fábrica (conferente / gerente)";
+        inputUser.placeholder = "Digite seu usuário interno da fábrica";
+      } else {
+        lblUser.textContent = "Usuário / E-mail";
+        inputUser.placeholder = "Digite seu usuário ou e-mail";
+      }
+    }
+
+    function updateKeyStatus() {
+      const statusEl = document.getElementById("lblKeyStatus");
+      const btnKey = document.getElementById("btnKey");
+      const perfilTxt = state.perfil === "fabrica" ? "Fábrica" : "Logista";
+      const host = state.apiUrl.replace(/^https?:\/\//, "").split("/")[0];
+
+      if (state.apiKey) {
+        statusEl.textContent = `● ${perfilTxt} OK · ${host}`;
+        statusEl.className = "status-label status-ok";
+        btnKey.textContent = "Alterar Key / URL";
+      } else {
+        statusEl.textContent = `● Key pendente · ${host}`;
+        statusEl.className = "status-label status-pending";
+        btnKey.textContent = "🔑 Informar Key / URL";
+      }
+    }
+
+    function setFeedback(msg, isSuccess = false) {
+      const el = document.getElementById("lblFeedback");
+      el.textContent = msg;
+      el.className = isSuccess ? "feedback success" : "feedback";
+    }
+
+    function toggleEye(inputId, btnId) {
+      const input = document.getElementById(inputId);
+      const btn = document.getElementById(btnId);
+      btn.addEventListener("click", () => {
+        const isPassword = input.type === "password";
+        input.type = isPassword ? "text" : "password";
+        btn.classList.toggle("active", isPassword);
+        btn.title = isPassword ? "Ocultar" : "Mostrar";
+      });
+    }
+
+    function openConfigModal() {
+      const isFab = state.perfil === "fabrica";
+      document.getElementById("modalTitle").textContent = isFab
+        ? "Configurar API / Key — Fábrica"
+        : "Configurar API / Key";
+      document.getElementById("modalDesc").textContent = isFab
+        ? "Informe a URL base (ou /api/v1/login) e a chave de fábrica para este terminal."
+        : "Informe a URL da API (local ou Render) e a chave fornecida para este terminal.";
+      document.getElementById("cfgUrl").value = state.apiUrl;
+      document.getElementById("cfgKey").value = state.apiKey;
+      document.getElementById("cfgKey").placeholder = isFab
+        ? "Ex: ds_fab_..."
+        : "Ex: ds_live_98a7s9d87a9sd87a...";
+      document.getElementById("modalConfig").classList.add("open");
+    }
+
+    function closeConfigModal() {
+      document.getElementById("modalConfig").classList.remove("open");
+    }
+
+    function onProfileChanged() {
+      state.perfil = document.getElementById("radioFabrica").checked ? "fabrica" : "logista";
+      setFeedback("");
+      applyProfileLabels();
+      loadConfigForProfile();
+      updateKeyStatus();
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+
+      if (!state.apiKey) {
+        openConfigModal();
+        return;
+      }
+
+      const usuario = document.getElementById("inputUser").value.trim();
+      const senha = document.getElementById("inputPass").value.trim();
+      if (!usuario || !senha) {
+        setFeedback("Por favor, preencha usuário e senha.");
+        return;
+      }
+
+      const btnLogin = document.getElementById("btnLogin");
+      setFeedback("");
+      btnLogin.disabled = true;
+      btnLogin.textContent = "AUTENTICANDO...";
+
+      try {
+        const resp = await fetch(state.apiUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-API-KEY": state.apiKey,
+          },
+          body: JSON.stringify({
+            usuario,
+            senha,
+            api_key: state.apiKey,
+            perfil: state.perfil,
+          }),
+        });
+
+        let body = {};
+        try {
+          body = await resp.json();
+        } catch {
+          body = {};
+        }
+
+        if (resp.ok) {
+          const perfilRetornado = (body.perfil || state.perfil).trim().toLowerCase();
+          const papel = String(
+            body.papel || (body.usuario && body.usuario.papel) || ""
+          ).trim().toLowerCase();
+
+          // Salva sessão para uso no admin.html / principal.html
+          const sessionData = {
+            username: usuario,
+            token: body.token || "",
+            api_key: state.apiKey,
+            api_url: state.apiUrl,
+            base_url: getBaseUrl(state.apiUrl),
+            perfil: perfilRetornado,
+            papel: papel || (perfilRetornado === "fabrica" ? "gerente" : "logista"),
+            parceiro: perfilRetornado !== "fabrica" ? (body.parceiro || null) : null,
+            cliente: body.cliente || "",
+            usuario_fabrica: body.usuario || null,
+          };
+          localStorage.setItem("dusono_session", JSON.stringify(sessionData));
+
+          setFeedback(body.message || "Login realizado com sucesso!", true);
+          document.getElementById("inputPass").value = "";
+
+          const destino = perfilRetornado === "fabrica" ? ADMIN_PAGE_URL : PRINCIPAL_PAGE_URL;
+          setTimeout(() => {
+            window.location.href = destino;
+          }, 400);
+        } else {
+          const msg = body.message || body.detail || "Credenciais inválidas.";
+          setFeedback(`[${resp.status}] ${msg}`);
+        }
+      } catch (err) {
+        setFeedback(`Erro de conexão com a API:\n${err.message}\n(Verifique se o servidor está online e permite CORS.)`);
+      } finally {
+        btnLogin.disabled = false;
+        btnLogin.textContent = "ENTRAR";
+      }
+    }
+
+    function init() {
+      toggleEye("inputPass", "btnEyePass");
+      toggleEye("cfgKey", "btnEyeKey");
+
+      document.getElementById("radioLogista").addEventListener("change", onProfileChanged);
+      document.getElementById("radioFabrica").addEventListener("change", onProfileChanged);
+      document.getElementById("btnKey").addEventListener("click", openConfigModal);
+      document.getElementById("btnCancelConfig").addEventListener("click", closeConfigModal);
+
+      document.getElementById("btnSaveConfig").addEventListener("click", () => {
+        let rawUrl = document.getElementById("cfgUrl").value.trim();
+        const key = document.getElementById("cfgKey").value.trim();
+
+        if (!rawUrl) {
+          alert("A URL da API não pode ficar vazia.");
+          return;
+        }
+        if (!/^https?:\/\//i.test(rawUrl)) {
+          rawUrl = `https://${rawUrl}`;
+        }
+        if (!key) {
+          alert("A API Key não pode ficar vazia.");
+          return;
+        }
+
+        saveConfigForProfile(key, rawUrl);
+        updateKeyStatus();
+        setFeedback("");
+        closeConfigModal();
+      });
+
+      document.getElementById("btnResetPassword").addEventListener("click", () => {
+        if (confirm("Deseja abrir a página de recuperação de senha no navegador?")) {
+          window.open(RESET_PASSWORD_URL, "_blank", "noopener,noreferrer");
+        }
+      });
+
+      document.getElementById("loginForm").addEventListener("submit", handleLogin);
+
+      applyProfileLabels();
+      loadConfigForProfile();
+      updateKeyStatus();
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Du'sono - Estoques & Acertos</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    :root {
+      --ds-navy: #1B2380;
+      --ds-navy-dark: #111657;
+      --ds-navy-light: #EEF2FF;
+      --ds-bg: #EEF2F8;
+      --ds-card: #FFFFFF;
+      --ds-border: #CBD5E1;
+      --ds-text: #0F172A;
+      --ds-muted: #64748B;
+      --ds-ok-bg: #DCFCE7;
+      --ds-ok-text: #166534;
+      --ds-danger-bg: #FEE2E2;
+      --ds-danger-text: #991B1B;
+      --ds-amber-bg: #FEF3C7;
+      --ds-amber-text: #92400E;
+    }
+
+    body {
+      background: var(--ds-bg);
+      color: var(--ds-text);
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    .menubar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      background: var(--ds-navy);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(17, 22, 87, 0.18);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      flex-wrap: wrap;
+    }
+
+    .menubar button {
+      background: rgba(255, 255, 255, 0.08);
+      color: #F8FAFC;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .menubar button:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .menubar button.active {
+      background: #FFFFFF;
+      color: var(--ds-navy);
+      border-color: #FFFFFF;
+    }
+
+    .menubar .spacer { flex: 1; }
+
+    .app-shell {
+      max-width: 1280px;
+      margin: 18px auto 28px;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--ds-card);
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      box-shadow: 0 6px 20px rgba(27, 35, 128, 0.06);
+    }
+
+    .module-card {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .mod-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid #E2E8F0;
+      padding-bottom: 14px;
+    }
+
+    .mod-title {
+      margin: 0;
+      font-size: 20px;
+      color: var(--ds-navy);
+    }
+
+    .mod-sub {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--ds-muted);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn {
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--ds-border);
+      background: #FFFFFF;
+      color: var(--ds-text);
+    }
+
+    .btn-primary {
+      background: var(--ds-navy);
+      border-color: var(--ds-navy);
+      color: #FFFFFF;
+    }
+
+    .btn-light {
+      background: #F1F5F9;
+      border-color: #CBD5E1;
+      color: #0F172A;
+    }
+
+    .btn-outline {
+      background: #FFFFFF;
+      border-color: var(--ds-navy);
+      color: var(--ds-navy);
+    }
+
+    .btn-danger {
+      background: #DC2626;
+      border-color: #DC2626;
+      color: #FFFFFF;
+    }
+
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .filter-bar label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .filter-bar input,
+    .filter-bar select {
+      padding: 9px 12px;
+      border: 1px solid var(--ds-border);
+      border-radius: 8px;
+      font-size: 13px;
+      background: #FFFFFF;
+      color: var(--ds-text);
+    }
+
+    .filter-bar input:focus,
+    .filter-bar select:focus {
+      outline: none;
+      border-color: var(--ds-navy);
+      box-shadow: 0 0 0 3px rgba(27, 35, 128, 0.12);
+    }
+
+    .filter-bar .grow {
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+    }
+
+    .item-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(27, 35, 128, 0.04);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+
+    .item-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--ds-navy);
+      box-shadow: 0 10px 22px rgba(27, 35, 128, 0.1);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-ok { background: var(--ds-ok-bg); color: var(--ds-ok-text); }
+    .badge-danger { background: var(--ds-danger-bg); color: var(--ds-danger-text); }
+    .badge-amber { background: var(--ds-amber-bg); color: var(--ds-amber-text); }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding-top: 4px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ds-navy);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      background: #F1F5F9;
+      color: var(--ds-navy-dark);
+      font-weight: 700;
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid #CBD5E1;
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #E2E8F0;
+      vertical-align: middle;
+    }
+
+    tbody tr:hover { background: #F8FAFF; }
+
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+
+    .footer-card {
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--ds-muted);
+      flex-wrap: wrap;
+    }
+
+    .footer-greeting { font-weight: 600; color: var(--ds-text); }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      opacity: 1;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 780px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      background: #FFFFFF;
+      border-radius: 16px;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+      overflow: hidden;
+      transform: translateY(10px) scale(0.985);
+      transition: transform 0.2s ease;
+    }
+
+    .modal-backdrop.open .modal {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 22px;
+      background: linear-gradient(135deg, var(--ds-navy) 0%, var(--ds-navy-dark) 100%);
+      color: #FFFFFF;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .modal-body {
+      padding: 20px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 14px 22px;
+      background: #F8FAFC;
+      border-top: 1px solid #E2E8F0;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <nav class="menubar">
+    <button onclick="location.href='admin.html'">Home</button>
+    <button onclick="location.href='admin_parceiros.html'" id="navParceiros">Parceiros</button>
+    <button onclick="location.href='admin_vendas.html'" id="navVendas">Vendas diárias</button>
+    <button onclick="location.href='admin_pedidos.html'">Pedidos</button>
+    <button onclick="location.href='admin_produtos.html'" id="navProdutos">Produtos</button>
+    <button class="active">Estoques</button>
+    <button onclick="carregarDados()">Refresh</button>
+    <span class="spacer"></span>
+    <button onclick="location.href='login.html'">Trocar utilizador</button>
+  </nav>
+
+  <div class="app-shell">
+    <main class="card module-card">
+      <div class="mod-header">
+        <div>
+          <h1 class="mod-title">Administração — Estoques & Acertos</h1>
+          <p class="mod-sub">Cards por parceiro com filtros de saldo, uso de crédito e fechamento do mês.</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-outline" onclick="carregarDados()">Atualizar</button>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <label for="inpPeriodo">Período:</label>
+        <input type="text" id="inpPeriodo" placeholder="MM/AAAA" style="width:95px;" />
+
+        <select id="selFechamento">
+          <option value="todos">Fechamento: todos</option>
+          <option value="falta_fechar">Falta fechar no mês</option>
+          <option value="fechado">Fechados</option>
+        </select>
+
+        <select id="selEstoque">
+          <option value="todos">Estoque: todos</option>
+          <option value="com_saldo">Com saldo em estoque</option>
+          <option value="sem_saldo">Sem saldo / zerado</option>
+        </select>
+
+        <select id="selCredito">
+          <option value="todos">Crédito: todos</option>
+          <option value="com_credito">Com uso de crédito</option>
+          <option value="sem_credito">Sem uso de crédito</option>
+        </select>
+
+        <input type="text" id="inpBusca" class="grow" placeholder="Buscar loja, CNPJ ou SKU..." />
+        <span id="lblResumo" style="font-size:12px; font-weight:700; color:var(--ds-navy);">0 loja(s)</span>
+      </div>
+
+      <div class="grid-3" id="gridCards"></div>
+
+      <div class="pagination">
+        <button class="btn btn-outline" id="btnAnt">← Anterior</button>
+        <span id="lblPag">Página 1 de 1</span>
+        <button class="btn btn-outline" id="btnProx">Próxima →</button>
+      </div>
+    </main>
+
+    <footer class="card footer-card">
+      <span class="footer-greeting" id="lblSaudacao"></span>
+      <span class="zzzz-loader" id="zzzzLoader"><span id="zzzzText">Carregando</span> <span class="zzzz-anim">ZZzzzZZZZ</span></span>
+      <span class="footer-date" id="lblData"></span>
+    </footer>
+  </div>
+
+  <!-- Modal Detalhes do Acerto -->
+  <div class="modal-backdrop" id="modalAcerto" role="dialog" aria-modal="true" aria-labelledby="mNome">
+    <div class="modal" style="max-width:780px;">
+      <div class="modal-header">
+        <h2 class="modal-title" id="mNome">Acerto</h2>
+        <button type="button" class="modal-close" onclick="Dusono.closeModal('modalAcerto')" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-meta-row">
+          <p class="mod-sub" id="mSub" style="margin:0;"></p>
+          <div style="font-size:18px; font-weight:800; color:var(--ds-navy);" id="mTotal">R$ 0,00</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Descrição</th>
+                <th class="text-right">Pedido</th>
+                <th class="text-right">Contado</th>
+                <th class="text-right">Vendido</th>
+                <th class="text-right">Valor acerto</th>
+              </tr>
+            </thead>
+            <tbody id="mItensBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="btnFecharAcerto" style="display:none;">Fechar acerto e virar saldo</button>
+        <button class="btn btn-outline" onclick="Dusono.closeModal('modalAcerto')">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="common.js"></script>
+  <script>
+    const session = Dusono.getSession();
+    const podeEditar = ["gerente", "admin", "conferente"].includes(session.papel);
+    if (!["gerente", "admin"].includes(session.papel)) {
+      document.getElementById("navParceiros").style.display = "none";
+      document.getElementById("navVendas").style.display = "none";
+    }
+
+    const CARDS_POR_PAGINA = 12;
+    let registros = [];
+    let filtrados = [];
+    let paginaAtual = 1;
+    let acertoAtual = null;
+
+    function resumirAcerto(cnpj, nomeLoja, dados) {
+      const itens = Array.isArray(dados.itens) ? dados.itens.filter(i => i && typeof i === "object") : [];
+      const totalPedido = itens.reduce((s, i) => s + Number(i.qtd_pedida || 0), 0);
+      const totalContado = itens.reduce((s, i) => s + Number(i.qtd_contada || 0), 0);
+      let totalVendido = itens.reduce((s, i) => s + Number(i.qtd_vendida || 0), 0);
+      if (totalVendido === 0 && itens.length) {
+        totalVendido = itens.reduce((s, i) => s + Math.max(0, Number(i.qtd_pedida || 0) - Number(i.qtd_contada || 0)), 0);
+      }
+      const saldoEstoque = totalContado > 0 ? totalContado : Math.max(0, totalPedido - totalVendido);
+      let valorAcerto = Dusono.toFloat(dados.total_acerto, 0);
+      if (valorAcerto === 0 && itens.length) {
+        valorAcerto = itens.reduce((s, i) => s + Dusono.toFloat(i.valor_acerto, Dusono.toFloat(i.preco_acerto) * Math.max(0, Number(i.qtd_vendida || 0))), 0);
+      }
+      const status = String(dados.status || "Aberto").trim();
+      return {
+        cnpj: Dusono.somenteDigitos(cnpj),
+        cnpj_fmt: Dusono.fmtCNPJ(cnpj),
+        nome_loja: nomeLoja || `Parceiro ${Dusono.fmtCNPJ(cnpj)}`,
+        periodo: String(dados.periodo || Dusono.periodoAtual()),
+        status,
+        falta_fechar: status.toLowerCase() !== "fechado",
+        total_acerto: Math.round(valorAcerto * 100) / 100,
+        uso_credito: valorAcerto > 0 || totalVendido > 0,
+        total_vendido: totalVendido,
+        saldo_estoque: saldoEstoque,
+        itens,
+      };
+    }
+
+    async function carregarDados() {
+      const periodo = document.getElementById("inpPeriodo").value.trim() || Dusono.periodoAtual();
+      Dusono.setLoading(true, "Carregando estoques");
+      registros = [];
+      try {
+        let parceiros = [];
+        try {
+          const rp = await fetch(Dusono.apiUrl("/api/v1/parceiros"), { headers: Dusono.getHeaders() });
+          if (rp.ok) parceiros = Dusono.extrairLista(await rp.json());
+        } catch {}
+
+        const vistos = new Set();
+        const alvos = [];
+        for (const p of parceiros) {
+          const cnpj = Dusono.somenteDigitos(p.cnpj);
+          if (cnpj.length === 14 && !vistos.has(cnpj)) {
+            vistos.add(cnpj);
+            alvos.push([cnpj, p.nome_fantasia || p.nome || p.razao_social || `Parceiro ${Dusono.fmtCNPJ(cnpj)}`]);
+          }
+        }
+
+        if (alvos.length) {
+          for (const [cnpj, nome] of alvos) {
+            try {
+              const u = `${Dusono.apiUrl("/api/v1/estoques/acerto/")}?cnpj=${encodeURIComponent(cnpj)}&periodo=${encodeURIComponent(periodo)}`;
+              const r = await fetch(u, { headers: Dusono.getHeaders() });
+              if (r.ok) registros.push(resumirAcerto(cnpj, nome, await r.json()));
+            } catch {}
+          }
+        } else {
+          const u = `${Dusono.apiUrl("/api/v1/estoques/acerto/")}?periodo=${encodeURIComponent(periodo)}`;
+          const r = await fetch(u, { headers: Dusono.getHeaders() });
+          if (r.ok) {
+            const dados = await r.json();
+            registros.push(resumirAcerto(dados.parceiro_cnpj || "", "Loja da sessão", dados));
+          }
+        }
+      } finally {
+        Dusono.setLoading(false);
+        aplicarFiltros(true);
+      }
+    }
+
+    function aplicarFiltros(reset = false) {
+      if (reset) paginaAtual = 1;
+      const fech = document.getElementById("selFechamento").value;
+      const est = document.getElementById("selEstoque").value;
+      const cred = document.getElementById("selCredito").value;
+      const termo = document.getElementById("inpBusca").value.trim().toLowerCase();
+
+      filtrados = registros.filter(r => {
+        if (fech === "falta_fechar" && !r.falta_fechar) return false;
+        if (fech === "fechado" && r.falta_fechar) return false;
+        if (est === "com_saldo" && r.saldo_estoque <= 0) return false;
+        if (est === "sem_saldo" && r.saldo_estoque > 0) return false;
+        if (cred === "com_credito" && !r.uso_credito) return false;
+        if (cred === "sem_credito" && r.uso_credito) return false;
+        if (termo) {
+          const itensTxt = r.itens.map(i => `${i.codigo || ""} ${i.descricao || ""}`).join(" ");
+          if (!`${r.nome_loja} ${r.cnpj} ${r.cnpj_fmt} ${itensTxt}`.toLowerCase().includes(termo)) return false;
+        }
+        return true;
+      });
+      renderPagina();
+    }
+
+    function renderPagina() {
+      const grid = document.getElementById("gridCards");
+      const totalPag = Math.max(1, Math.ceil(filtrados.length / CARDS_POR_PAGINA));
+      paginaAtual = Math.max(1, Math.min(paginaAtual, totalPag));
+      const slice = filtrados.slice((paginaAtual - 1) * CARDS_POR_PAGINA, paginaAtual * CARDS_POR_PAGINA);
+
+      if (!slice.length) {
+        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:36px; color:var(--ds-muted);">Nenhum acerto/estoque encontrado com os filtros atuais.</div>`;
+      } else {
+        grid.innerHTML = slice.map((r, idx) => `
+          <div class="item-card" onclick="abrirDetalhe(${(paginaAtual - 1) * CARDS_POR_PAGINA + idx})">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <strong style="color:var(--ds-navy); font-size:14px;">${Dusono.escapeHtml(r.nome_loja)}</strong>
+              <span class="badge ${r.falta_fechar ? 'badge-amber' : 'badge-ok'}">${r.falta_fechar ? 'FALTA FECHAR' : 'FECHADO'}</span>
+            </div>
+            <div style="font-size:11px; color:var(--ds-muted);">CNPJ: ${Dusono.escapeHtml(r.cnpj_fmt)} • Período: ${Dusono.escapeHtml(r.periodo)}</div>
+            <div style="display:flex; justify-content:space-between; margin:6px 0;">
+              <div>
+                <div style="font-size:10px; color:var(--ds-muted);">Saldo estoque</div>
+                <div style="font-size:18px; font-weight:800; color:${r.saldo_estoque > 0 ? 'var(--ds-ok-text)' : 'var(--ds-danger-text)'};">${r.saldo_estoque}</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:10px; color:var(--ds-muted);">Uso de crédito / acerto</div>
+                <div style="font-size:18px; font-weight:800; color:var(--ds-navy);">${Dusono.fmtBRL(r.total_acerto)}</div>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:11px; margin-top:auto;">
+              <span style="font-weight:700; color:${r.uso_credito ? 'var(--ds-navy)' : 'var(--ds-muted)'};">${r.uso_credito ? 'Crédito em uso' : 'Sem uso de crédito'}</span>
+              <span style="color:var(--ds-muted);">${r.itens.length} item(ns) • Vendidos: ${r.total_vendido}</span>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      const faltam = filtrados.filter(r => r.falta_fechar).length;
+      document.getElementById("lblResumo").textContent = `${filtrados.length} loja(s) • Falta fechar: ${faltam}`;
+      document.getElementById("lblPag").textContent = `Página ${paginaAtual} de ${totalPag}`;
+      document.getElementById("btnAnt").disabled = paginaAtual <= 1;
+      document.getElementById("btnProx").disabled = paginaAtual >= totalPag;
+    }
+
+    function abrirDetalhe(idx) {
+      acertoAtual = filtrados[idx];
+      if (!acertoAtual) return;
+      document.getElementById("mNome").textContent = acertoAtual.nome_loja;
+      document.getElementById("mSub").textContent = `CNPJ: ${acertoAtual.cnpj_fmt} • Período: ${acertoAtual.periodo} • Status: ${acertoAtual.status}`;
+      document.getElementById("mTotal").textContent = Dusono.fmtBRL(acertoAtual.total_acerto);
+      document.getElementById("mItensBody").innerHTML = acertoAtual.itens.map(it => `
+        <tr>
+          <td>${Dusono.escapeHtml(it.codigo || "")}</td>
+          <td>${Dusono.escapeHtml(it.descricao || "")}</td>
+          <td class="text-right">${it.qtd_pedida || 0}</td>
+          <td class="text-right">${it.qtd_contada || 0}</td>
+          <td class="text-right">${it.qtd_vendida || 0}</td>
+          <td class="text-right">${Dusono.fmtBRL(it.valor_acerto || 0)}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" class="text-center">Sem itens.</td></tr>`;
+
+      const btn = document.getElementById("btnFecharAcerto");
+      btn.style.display = (podeEditar && acertoAtual.falta_fechar) ? "inline-block" : "none";
+      Dusono.openModal("modalAcerto");
+    }
+
+    document.getElementById("btnFecharAcerto").addEventListener("click", async () => {
+      if (!acertoAtual) return;
+      if (!confirm(`Fechar o acerto de ${acertoAtual.nome_loja} (${acertoAtual.periodo}) e virar o saldo para o próximo mês?`)) return;
+      try {
+        const r = await fetch(Dusono.apiUrl("/api/v1/estoques/acerto/fechar/"), {
+          method: "POST",
+          headers: Dusono.getHeaders(),
+          body: JSON.stringify({ cnpj: acertoAtual.cnpj, periodo: acertoAtual.periodo }),
+        });
+        if (r.ok) {
+          alert("Acerto fechado e saldo virado com sucesso.");
+          Dusono.closeModal("modalAcerto");
+          carregarDados();
+        } else {
+          alert(`HTTP ${r.status}: ${await r.text()}`);
+        }
+      } catch (e) {
+        alert(`Erro ao fechar acerto: ${e.message}`);
+      }
+    });
+
+    document.getElementById("inpPeriodo").value = Dusono.periodoAtual();
+    document.getElementById("inpPeriodo").addEventListener("keydown", e => { if (e.key === "Enter") carregarDados(); });
+    ["selFechamento", "selEstoque", "selCredito"].forEach(id => document.getElementById(id).addEventListener("change", () => aplicarFiltros(true)));
+    document.getElementById("inpBusca").addEventListener("input", () => aplicarFiltros(true));
+    document.getElementById("btnAnt").addEventListener("click", () => { if (paginaAtual > 1) { paginaAtual--; renderPagina(); } });
+    document.getElementById("btnProx").addEventListener("click", () => { paginaAtual++; renderPagina(); });
+
+    const agora = new Date();
+    document.getElementById("lblSaudacao").textContent = `${Dusono.saudacaoPorHora(agora.getHours())}, ${session.username}.`;
+    document.getElementById("lblData").textContent = Dusono.formatarDataExtenso(agora);
+    carregarDados();
+  </script>
+</body>
+</html>
