@@ -130,6 +130,11 @@
       color: var(--ds-text);
     }
 
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     .btn-primary {
       background: var(--ds-navy);
       border-color: var(--ds-navy);
@@ -305,7 +310,7 @@
 
     .modal {
       width: 100%;
-      max-width: 780px;
+      max-width: 860px;
       max-height: 92vh;
       display: flex;
       flex-direction: column;
@@ -377,14 +382,40 @@
       border-radius: 10px;
     }
 
+    .price-mode-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      background: var(--ds-navy-light);
+      border: 1px solid #C7D2FE;
+      border-radius: 10px;
+      font-size: 12px;
+      color: var(--ds-navy-dark);
+    }
+
+    .price-mode-status {
+      font-weight: 700;
+    }
+
     .modal-actions {
       display: flex;
-      justify-content: flex-end;
+      justify-content: space-between;
+      align-items: center;
       gap: 8px;
       padding: 14px 22px;
       background: #F8FAFC;
       border-top: 1px solid #E2E8F0;
       flex-wrap: wrap;
+    }
+
+    .modal-actions-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
     }
   </style>
 </head>
@@ -457,7 +488,7 @@
 
   <!-- Modal Detalhes do Acerto -->
   <div class="modal-backdrop" id="modalAcerto" role="dialog" aria-modal="true" aria-labelledby="mNome">
-    <div class="modal" style="max-width:780px;">
+    <div class="modal" style="max-width:860px;">
       <div class="modal-header">
         <h2 class="modal-title" id="mNome">Acerto</h2>
         <button type="button" class="modal-close" onclick="Dusono.closeModal('modalAcerto')" aria-label="Fechar">&times;</button>
@@ -467,6 +498,12 @@
           <p class="mod-sub" id="mSub" style="margin:0;"></p>
           <div style="font-size:18px; font-weight:800; color:var(--ds-navy);" id="mTotal">R$ 0,00</div>
         </div>
+
+        <div class="price-mode-bar" id="mPriceModeBar">
+          <span class="price-mode-status" id="mPriceModeLabel">Base de preço: Preço do dia do pedido</span>
+          <span id="mPriceModeHint">Escolha qual base aplicar no fechamento.</span>
+        </div>
+
         <div class="table-wrap">
           <table>
             <thead>
@@ -476,6 +513,8 @@
                 <th class="text-right">Pedido</th>
                 <th class="text-right">Contado</th>
                 <th class="text-right">Vendido</th>
+                <th class="text-right">Preço pedido</th>
+                <th class="text-right">Preço atual</th>
                 <th class="text-right">Valor acerto</th>
               </tr>
             </thead>
@@ -484,8 +523,14 @@
         </div>
       </div>
       <div class="modal-actions">
-        <button class="btn btn-primary" id="btnFecharAcerto" style="display:none;">Fechar acerto e virar saldo</button>
-        <button class="btn btn-outline" onclick="Dusono.closeModal('modalAcerto')">Fechar</button>
+        <div class="modal-actions-group" id="mPriceButtons">
+          <button type="button" class="btn btn-outline" id="btnPrecoPedido">Preço do dia do pedido</button>
+          <button type="button" class="btn btn-outline" id="btnPrecoAtualizado">Preço atualizado (fechamento)</button>
+        </div>
+        <div class="modal-actions-group">
+          <button type="button" class="btn btn-primary" id="btnFecharAcerto" style="display:none;">Fechar acerto e virar saldo</button>
+          <button type="button" class="btn btn-outline" onclick="Dusono.closeModal('modalAcerto')">Fechar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -504,6 +549,69 @@
     let filtrados = [];
     let paginaAtual = 1;
     let acertoAtual = null;
+    let catalogoPrecosAtual = new Map();
+    let basePrecoSelecionada = "pedido"; // "pedido" | "atualizado"
+    let consultandoPrecos = false;
+
+    function normalizarCodigo(cod) {
+      return String(cod || "").trim().toUpperCase();
+    }
+
+    function obterPrecoPedidoItem(it) {
+      const precoDir = Dusono.toFloat(
+        it.preco_acerto ?? it.preco_pedido ?? it.preco_dia_pedido ?? it.preco_unitario_pedido,
+        NaN
+      );
+      if (Number.isFinite(precoDir) && precoDir >= 0) return precoDir;
+
+      const vend = Math.max(0, Number(it.qtd_vendida ?? Math.max(0, Number(it.qtd_pedida || 0) - Number(it.qtd_contada || 0))));
+      const val = Dusono.toFloat(it.valor_acerto, 0);
+      return vend > 0 ? val / vend : 0;
+    }
+
+    function obterPrecoAtualizadoItem(it) {
+      const cod = normalizarCodigo(it.codigo);
+      if (catalogoPrecosAtual.has(cod)) {
+        return catalogoPrecosAtual.get(cod);
+      }
+      const fallback = Dusono.toFloat(
+        it.preco_atual ?? it.preco_catalogo ?? it.preco_unitario,
+        NaN
+      );
+      if (Number.isFinite(fallback) && fallback >= 0) return fallback;
+      return obterPrecoPedidoItem(it);
+    }
+
+    function calcularTotaisItens(itens, base = basePrecoSelecionada) {
+      let total = 0;
+      const linhas = itens.map(it => {
+        const pedido = Number(it.qtd_pedida || 0);
+        const contado = Number(it.qtd_contada || 0);
+        const vendidoRaw = Number(it.qtd_vendida);
+        const vendido = Number.isFinite(vendidoRaw) && vendidoRaw > 0
+          ? vendidoRaw
+          : Math.max(0, pedido - contado);
+        const precoPedido = obterPrecoPedidoItem(it);
+        const precoAtual = obterPrecoAtualizadoItem(it);
+        const precoUsado = base === "atualizado" ? precoAtual : precoPedido;
+        const valorAcerto = Math.round(vendido * precoUsado * 100) / 100;
+        total += valorAcerto;
+        return {
+          ...it,
+          qtd_pedida: pedido,
+          qtd_contada: contado,
+          qtd_vendida: vendido,
+          preco_pedido_calc: precoPedido,
+          preco_atual_calc: precoAtual,
+          preco_usado_calc: precoUsado,
+          valor_acerto_calc: valorAcerto,
+        };
+      });
+      return {
+        total: Math.round(total * 100) / 100,
+        linhas,
+      };
+    }
 
     function resumirAcerto(cnpj, nomeLoja, dados) {
       const itens = Array.isArray(dados.itens) ? dados.itens.filter(i => i && typeof i === "object") : [];
@@ -641,36 +749,145 @@
       document.getElementById("btnProx").disabled = paginaAtual >= totalPag;
     }
 
-    function abrirDetalhe(idx) {
-      acertoAtual = filtrados[idx];
+    function renderModalAcerto() {
       if (!acertoAtual) return;
+      const calc = calcularTotaisItens(acertoAtual.itens, basePrecoSelecionada);
+
       document.getElementById("mNome").textContent = acertoAtual.nome_loja;
       document.getElementById("mSub").textContent = `CNPJ: ${acertoAtual.cnpj_fmt} • Período: ${acertoAtual.periodo} • Status: ${acertoAtual.status}`;
-      document.getElementById("mTotal").textContent = Dusono.fmtBRL(acertoAtual.total_acerto);
-      document.getElementById("mItensBody").innerHTML = acertoAtual.itens.map(it => `
+      document.getElementById("mTotal").textContent = Dusono.fmtBRL(calc.total);
+
+      const btnPedido = document.getElementById("btnPrecoPedido");
+      const btnAtual = document.getElementById("btnPrecoAtualizado");
+      btnPedido.className = basePrecoSelecionada === "pedido" ? "btn btn-primary" : "btn btn-outline";
+      btnAtual.className = basePrecoSelecionada === "atualizado" ? "btn btn-primary" : "btn btn-outline";
+      btnPedido.disabled = consultandoPrecos || !acertoAtual.falta_fechar;
+      btnAtual.disabled = consultandoPrecos || !acertoAtual.falta_fechar;
+
+      const labelEl = document.getElementById("mPriceModeLabel");
+      const hintEl = document.getElementById("mPriceModeHint");
+      if (consultandoPrecos) {
+        labelEl.textContent = "Consultando preços atualizados no catálogo...";
+        hintEl.textContent = "Aguarde a resposta da API.";
+      } else if (basePrecoSelecionada === "atualizado") {
+        labelEl.textContent = "Base de preço: Preço atualizado (consultado no fechamento)";
+        hintEl.textContent = "Será enviado no fechamento do acerto.";
+      } else {
+        labelEl.textContent = "Base de preço: Preço do dia do pedido";
+        hintEl.textContent = "Mantém o preço congelado do pedido no fechamento.";
+      }
+
+      document.getElementById("mItensBody").innerHTML = calc.linhas.map(it => `
         <tr>
           <td>${Dusono.escapeHtml(it.codigo || "")}</td>
           <td>${Dusono.escapeHtml(it.descricao || "")}</td>
-          <td class="text-right">${it.qtd_pedida || 0}</td>
-          <td class="text-right">${it.qtd_contada || 0}</td>
-          <td class="text-right">${it.qtd_vendida || 0}</td>
-          <td class="text-right">${Dusono.fmtBRL(it.valor_acerto || 0)}</td>
+          <td class="text-right">${it.qtd_pedida}</td>
+          <td class="text-right">${it.qtd_contada}</td>
+          <td class="text-right">${it.qtd_vendida}</td>
+          <td class="text-right">${Dusono.fmtBRL(it.preco_pedido_calc)}</td>
+          <td class="text-right">${Dusono.fmtBRL(it.preco_atual_calc)}</td>
+          <td class="text-right"><strong>${Dusono.fmtBRL(it.valor_acerto_calc)}</strong></td>
         </tr>
-      `).join("") || `<tr><td colspan="6" class="text-center">Sem itens.</td></tr>`;
+      `).join("") || `<tr><td colspan="8" class="text-center">Sem itens.</td></tr>`;
 
-      const btn = document.getElementById("btnFecharAcerto");
-      btn.style.display = (podeEditar && acertoAtual.falta_fechar) ? "inline-block" : "none";
+      const btnFechar = document.getElementById("btnFecharAcerto");
+      btnFechar.style.display = (podeEditar && acertoAtual.falta_fechar) ? "inline-block" : "none";
+    }
+
+    async function consultarPrecosCatalogoAtual() {
+      if (!acertoAtual) return;
+      consultandoPrecos = true;
+      renderModalAcerto();
+      try {
+        const resp = await fetch(Dusono.apiUrl("/api/v1/produtos?todos=1"), {
+          headers: Dusono.getHeaders(),
+        });
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+        const lista = Dusono.extrairLista(await resp.json());
+        const mapa = new Map();
+        for (const p of lista) {
+          if (!p || typeof p !== "object") continue;
+          const cod = normalizarCodigo(p.codigo ?? p.sku ?? p.referencia);
+          const preco = Dusono.toFloat(
+            p.preco_unitario ?? p.preco ?? p.preco_venda ?? p.valor,
+            NaN
+          );
+          if (cod && Number.isFinite(preco) && preco >= 0) {
+            mapa.set(cod, preco);
+          }
+        }
+        catalogoPrecosAtual = mapa;
+        basePrecoSelecionada = "atualizado";
+      } catch (e) {
+        alert(`Não foi possível consultar os preços atualizados: ${e.message}`);
+      } finally {
+        consultandoPrecos = false;
+        renderModalAcerto();
+      }
+    }
+
+    function abrirDetalhe(idx) {
+      acertoAtual = filtrados[idx];
+      if (!acertoAtual) return;
+      catalogoPrecosAtual = new Map();
+      basePrecoSelecionada = "pedido";
+      renderModalAcerto();
       Dusono.openModal("modalAcerto");
     }
 
+    document.getElementById("btnPrecoPedido").addEventListener("click", () => {
+      if (!acertoAtual || !acertoAtual.falta_fechar) return;
+      basePrecoSelecionada = "pedido";
+      renderModalAcerto();
+    });
+
+    document.getElementById("btnPrecoAtualizado").addEventListener("click", async () => {
+      if (!acertoAtual || !acertoAtual.falta_fechar) return;
+      await consultarPrecosCatalogoAtual();
+    });
+
     document.getElementById("btnFecharAcerto").addEventListener("click", async () => {
       if (!acertoAtual) return;
-      if (!confirm(`Fechar o acerto de ${acertoAtual.nome_loja} (${acertoAtual.periodo}) e virar o saldo para o próximo mês?`)) return;
+      const rotuloBase = basePrecoSelecionada === "atualizado"
+        ? "preço atualizado (consultado no fechamento)"
+        : "preço do dia do pedido";
+
+      if (!confirm(`Fechar o acerto de ${acertoAtual.nome_loja} (${acertoAtual.periodo}) usando ${rotuloBase} e virar o saldo para o próximo mês?`)) {
+        return;
+      }
+
       try {
+        if (basePrecoSelecionada === "atualizado") {
+          await consultarPrecosCatalogoAtual();
+          const rPrecos = await fetch(Dusono.apiUrl("/api/v1/estoques/acerto/precos-do-dia/"), {
+            method: "POST",
+            headers: Dusono.getHeaders(),
+            body: JSON.stringify({ cnpj: acertoAtual.cnpj, periodo: acertoAtual.periodo }),
+          });
+          if (!rPrecos.ok) {
+            alert(`HTTP ${rPrecos.status}: ${await rPrecos.text()}`);
+            return;
+          }
+        }
+
+        const calc = calcularTotaisItens(acertoAtual.itens, basePrecoSelecionada);
+        const payload = {
+          cnpj: acertoAtual.cnpj,
+          periodo: acertoAtual.periodo,
+          base_preco: basePrecoSelecionada,
+          itens: calc.linhas.map(it => ({
+            codigo: it.codigo,
+            qtd_contada: it.qtd_contada,
+            preco_acerto: it.preco_usado_calc.toFixed(2),
+          })),
+        };
+
         const r = await fetch(Dusono.apiUrl("/api/v1/estoques/acerto/fechar/"), {
           method: "POST",
           headers: Dusono.getHeaders(),
-          body: JSON.stringify({ cnpj: acertoAtual.cnpj, periodo: acertoAtual.periodo }),
+          body: JSON.stringify(payload),
         });
         if (r.ok) {
           alert("Acerto fechado e saldo virado com sucesso.");

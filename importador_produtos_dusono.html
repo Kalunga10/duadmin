@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Du'sono — Importador de Produtos (XLS / XLSX)</title>
+  <title>Du'sono — Importador e Atualizador de Produtos (XLS / XLSX)</title>
   <!-- Biblioteca SheetJS para leitura de arquivos .xls e .xlsx no navegador -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
@@ -24,7 +24,7 @@
       --error-bg: #FEE2E2;
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -39,7 +39,7 @@
     }
 
     .container {
-      max-width: 1120px;
+      max-width: 1140px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -321,15 +321,15 @@
     <!-- Cabeçalho -->
     <div class="card header">
       <div>
-        <h1>Du'sono — Importador de Produtos (XLS / XLSX)</h1>
-        <p>Leitura de planilha Excel no navegador e cadastro sequencial na API com controle de limite.</p>
+        <h1>Du'sono — Importador e Atualizador de Produtos (XLS / XLSX)</h1>
+        <p>Cadastro (<code>POST /produtos</code>) e atualização de preços/estoque por código (<code>PATCH /produtos/codigo/&lt;codigo&gt;</code>).</p>
       </div>
       <div class="badge-rate">Limite: máx. 50 req/min (1 req a cada 1,2s)</div>
     </div>
 
     <!-- Configurações da API -->
     <div class="card">
-      <h2 style="font-size: 15px; color: var(--primary);">1. Conexão com a API</h2>
+      <h2 style="font-size: 15px; color: var(--primary);">1. Conexão com a API e Modo</h2>
       <div class="grid-config">
         <div class="field">
           <label for="apiUrl">URL Base da API</label>
@@ -343,6 +343,16 @@
           </div>
         </div>
         <div class="field">
+          <label for="modoOperacao">Modo de operação</label>
+          <select id="modoOperacao">
+            <option value="upsert" selected>Cadastrar novos e atualizar existentes (409 -> PATCH)</option>
+            <option value="update_price_stock">Apenas atualizar preços e estoque (PATCH /codigo)</option>
+            <option value="update_price">Apenas atualizar preços (PATCH /codigo)</option>
+            <option value="update_stock">Apenas atualizar estoque (PATCH /codigo)</option>
+            <option value="create_only">Apenas cadastrar novos (POST)</option>
+          </select>
+        </div>
+        <div class="field">
           <label for="reqPerMin">Máx. requisições por minuto</label>
           <input id="reqPerMin" type="number" min="1" max="50" value="50" />
         </div>
@@ -352,8 +362,8 @@
         </div>
       </div>
       <p class="hint">
-        Endpoint utilizado: <code>POST {URL_BASE}/api/v1/produtos</code> com cabeçalho <code>X-API-KEY</code>.<br />
-        Obs.: Se houver bloqueio de CORS no navegador ao apontar para o Render, garanta que o backend permita o cabeçalho <code>X-API-KEY</code> e <code>Content-Type</code> (ou sirva este HTML a partir do mesmo domínio).
+        Endpoints utilizados: <code>POST {URL_BASE}/api/v1/produtos</code> e <code>PATCH {URL_BASE}/api/v1/produtos/codigo/{codigo}</code> com cabeçalho <code>X-API-KEY</code>.<br />
+        Nos modos de atualização parcial, só os campos selecionados (e presentes na planilha) são enviados no <code>PATCH</code>.
       </p>
     </div>
 
@@ -376,17 +386,17 @@
       <p class="hint">
         Colunas esperadas na primeira linha (nomes flexíveis, com ou sem acento):
         <code>codigo</code> (ou <code>sku</code>),
-        <code>nome</code> (ou <code>produto</code>),
+        <code>nome</code> (ou <code>produto</code> — obrigatório apenas no modo cadastro),
         <code>tipo</code> (ou <code>tipo_nome</code> / <code>tipo_id</code>),
         <code>categoria</code> (<code>OURO</code>, <code>PRATA</code> ou <code>BRONZE</code>),
         <code>preco_unitario</code> (ou <code>preco</code>),
-        <code>estoque</code>,
+        <code>estoque</code> (ou <code>qtd</code> / <code>quantidade</code> / <code>saldo</code>),
         <code>descricao</code>,
         <code>ativo</code> (<code>true</code>/<code>false</code>/<code>sim</code>/<code>nao</code>).
       </p>
 
       <div class="actions-row">
-        <button class="btn btn-primary" id="startBtn" disabled>Iniciar importação</button>
+        <button class="btn btn-primary" id="startBtn" disabled>Iniciar processamento</button>
         <button class="btn btn-secondary" id="pauseBtn" disabled>Pausar</button>
         <button class="btn btn-danger" id="stopBtn" disabled>Cancelar</button>
         <button class="btn btn-outline" id="templateBtn">Baixar planilha modelo (.xlsx)</button>
@@ -398,8 +408,9 @@
     <div class="card">
       <div class="kpis">
         <div class="kpi"><span>Total na planilha</span><strong id="kpiTotal">0</strong></div>
-        <div class="kpi"><span>Enviados (201)</span><strong id="kpiOk" style="color: var(--success);">0</strong></div>
-        <div class="kpi"><span>Já existem (409)</span><strong id="kpiConflict" style="color: var(--warning);">0</strong></div>
+        <div class="kpi"><span>Criados (201)</span><strong id="kpiCreated" style="color: var(--success);">0</strong></div>
+        <div class="kpi"><span>Atualizados (200)</span><strong id="kpiUpdated" style="color: var(--primary);">0</strong></div>
+        <div class="kpi"><span>Duplicados (409)</span><strong id="kpiConflict" style="color: var(--warning);">0</strong></div>
         <div class="kpi"><span>Erros</span><strong id="kpiError" style="color: var(--error);">0</strong></div>
         <div class="kpi"><span>Pendentes</span><strong id="kpiPending">0</strong></div>
       </div>
@@ -449,6 +460,7 @@
       apiUrl: document.getElementById('apiUrl'),
       apiKey: document.getElementById('apiKey'),
       toggleKeyBtn: document.getElementById('toggleKeyBtn'),
+      modoOperacao: document.getElementById('modoOperacao'),
       reqPerMin: document.getElementById('reqPerMin'),
       atualizadoPor: document.getElementById('atualizadoPor'),
       fileInput: document.getElementById('fileInput'),
@@ -459,7 +471,8 @@
       templateBtn: document.getElementById('templateBtn'),
       exportErrorsBtn: document.getElementById('exportErrorsBtn'),
       kpiTotal: document.getElementById('kpiTotal'),
-      kpiOk: document.getElementById('kpiOk'),
+      kpiCreated: document.getElementById('kpiCreated'),
+      kpiUpdated: document.getElementById('kpiUpdated'),
       kpiConflict: document.getElementById('kpiConflict'),
       kpiError: document.getElementById('kpiError'),
       kpiPending: document.getElementById('kpiPending'),
@@ -476,7 +489,6 @@
     let isPaused = false;
     let cancelRequested = false;
 
-    // Restaura configurações salvas localmente
     els.apiUrl.value = localStorage.getItem('dusono_import_api_url') || els.apiUrl.value;
     els.apiKey.value = localStorage.getItem('dusono_import_api_key') || '';
     els.atualizadoPor.value = localStorage.getItem('dusono_import_autor') || '';
@@ -486,12 +498,17 @@
     });
 
     els.reqPerMin.addEventListener('input', updateRateLabel);
+    els.modoOperacao.addEventListener('change', () => {
+      if (workbook && els.sheetSelect.value) {
+        loadSheetData(els.sheetSelect.value);
+      }
+    });
     updateRateLabel();
 
     function getEffectiveRatePerMin() {
       const raw = parseInt(els.reqPerMin.value, 10);
       if (isNaN(raw) || raw < 1) return 1;
-      return Math.min(raw, 50); // Garante teto rígido de 50 req/min
+      return Math.min(raw, 50);
     }
 
     function getMinIntervalMs() {
@@ -542,6 +559,10 @@
       return fallback;
     }
 
+    function hasAnyKey(rowMap, aliases) {
+      return aliases.some(alias => Object.prototype.hasOwnProperty.call(rowMap, alias));
+    }
+
     function parseCategoria(val) {
       const t = String(val || 'PRATA').trim().toUpperCase();
       if (t === 'BROZE') return 'BRONZE';
@@ -580,18 +601,20 @@
 
     function updateKpis() {
       const total = items.length;
-      const ok = items.filter(i => i.status === 'ok').length;
+      const created = items.filter(i => i.status === 'created').length;
+      const updated = items.filter(i => i.status === 'updated').length;
       const conflict = items.filter(i => i.status === 'conflito').length;
       const error = items.filter(i => i.status === 'erro').length;
-      const pending = total - ok - conflict - error;
+      const pending = total - created - updated - conflict - error;
 
       els.kpiTotal.textContent = total;
-      els.kpiOk.textContent = ok;
+      els.kpiCreated.textContent = created;
+      els.kpiUpdated.textContent = updated;
       els.kpiConflict.textContent = conflict;
       els.kpiError.textContent = error;
       els.kpiPending.textContent = pending;
 
-      const done = ok + conflict + error;
+      const done = created + updated + conflict + error;
       const pct = total > 0 ? Math.round((done / total) * 100) : 0;
       els.progressBar.style.width = `${pct}%`;
       els.progressText.textContent = total > 0
@@ -603,7 +626,8 @@
       const map = {
         pendente: ['st-pendente', 'Pendente'],
         enviando: ['st-enviando', 'Enviando...'],
-        ok: ['st-ok', 'Cadastrado'],
+        created: ['st-ok', 'Criado (201)'],
+        updated: ['st-ok', 'Atualizado (200)'],
         conflito: ['st-conflito', 'Duplicado (409)'],
         erro: ['st-erro', 'Erro'],
       };
@@ -624,8 +648,8 @@
           <td>${escapeHtml(item.nome)}</td>
           <td>${escapeHtml(item.tipo || item.tipo_id || '')}</td>
           <td>${escapeHtml(item.categoria)}</td>
-          <td>R$ ${escapeHtml(item.preco_unitario)}</td>
-          <td>${item.estoque}</td>
+          <td>${item.temPreco ? `R$ ${escapeHtml(item.preco_unitario)}` : '—'}</td>
+          <td>${item.temEstoque ? item.estoque : '—'}</td>
           <td>${item.ativo ? 'Sim' : 'Não'}</td>
           <td id="st-${idx}">${statusBadge(item.status)}</td>
           <td id="dt-${idx}">${escapeHtml(item.detalhe)}</td>
@@ -655,6 +679,7 @@
       if (!workbook || !sheetName) return;
       const sheet = workbook.Sheets[sheetName];
       const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      const modo = els.modoOperacao.value;
 
       items = rawRows.map(row => {
         const map = {};
@@ -666,25 +691,47 @@
         const tipoIdRaw = pickValue(map, ['tipo_id'], '');
         const tipo = String(pickValue(map, ['tipo', 'tipo_nome', 'linha', 'familia'], '')).trim();
         const categoria = parseCategoria(pickValue(map, ['categoria', 'classe', 'grupo'], 'PRATA'));
-        const preco_unitario = parsePreco(pickValue(map, ['preco_unitario', 'preco', 'valor', 'valor_unitario'], '0'));
-        const estoque = parseEstoque(pickValue(map, ['estoque', 'qtd', 'quantidade', 'saldo'], 0));
+        const precoAliases = ['preco_unitario', 'preco', 'valor', 'valor_unitario'];
+        const estoqueAliases = ['estoque', 'qtd', 'quantidade', 'saldo'];
+        const temPreco = hasAnyKey(map, precoAliases) && String(pickValue(map, precoAliases, '')).trim() !== '';
+        const temEstoque = hasAnyKey(map, estoqueAliases) && String(pickValue(map, estoqueAliases, '')).trim() !== '';
+        const preco_unitario = parsePreco(pickValue(map, precoAliases, '0'));
+        const estoque = parseEstoque(pickValue(map, estoqueAliases, 0));
         const descricao = String(pickValue(map, ['descricao', 'detalhes', 'obs', 'observacao'], '')).trim();
         const ativo = parseBool(pickValue(map, ['ativo', 'status'], true));
 
-        const obj = {
+        const precisaNome = modo === 'create_only';
+        let invalido = !codigo || (precisaNome && !nome);
+        let motivoErro = !codigo ? 'Código vazio na planilha' : (precisaNome && !nome ? 'Nome vazio na planilha' : '');
+
+        if (!invalido && modo === 'update_price' && !temPreco) {
+          invalido = true;
+          motivoErro = 'Coluna de preço ausente ou vazia';
+        }
+        if (!invalido && modo === 'update_stock' && !temEstoque) {
+          invalido = true;
+          motivoErro = 'Coluna de estoque ausente ou vazia';
+        }
+        if (!invalido && modo === 'update_price_stock' && !temPreco && !temEstoque) {
+          invalido = true;
+          motivoErro = 'Informe preço e/ou estoque na planilha';
+        }
+
+        return {
           codigo,
           nome,
           tipo,
           tipo_id: tipoIdRaw !== '' ? parseInt(tipoIdRaw, 10) : null,
           categoria,
+          temPreco,
+          temEstoque,
           preco_unitario,
           estoque,
           descricao,
           ativo,
-          status: (!codigo || !nome) ? 'erro' : 'pendente',
-          detalhe: (!codigo || !nome) ? 'Código ou nome vazio na planilha' : '',
+          status: invalido ? 'erro' : 'pendente',
+          detalhe: motivoErro,
         };
-        return obj;
       }).filter(i => i.codigo || i.nome || i.descricao);
 
       renderTable();
@@ -764,10 +811,50 @@
       addLog('Cancelamento solicitado...', 'warn');
     });
 
+    async function patchPorCodigo(baseUrl, apiKey, item, autor, modo) {
+      const url = `${baseUrl}/api/v1/produtos/codigo/${encodeURIComponent(item.codigo)}`;
+      let payload = {};
+
+      if (modo === 'update_price') {
+        payload = { preco_unitario: item.preco_unitario };
+      } else if (modo === 'update_stock') {
+        payload = { estoque: item.estoque };
+      } else if (modo === 'update_price_stock') {
+        if (item.temPreco) payload.preco_unitario = item.preco_unitario;
+        if (item.temEstoque) payload.estoque = item.estoque;
+      } else {
+        payload = {
+          ...(item.nome ? { nome: item.nome } : {}),
+          categoria: item.categoria,
+          descricao: item.descricao,
+          ...(item.temPreco ? { preco_unitario: item.preco_unitario } : {}),
+          ...(item.temEstoque ? { estoque: item.estoque } : {}),
+          ativo: item.ativo,
+          ...(item.tipo_id && !isNaN(item.tipo_id) ? { tipo_id: item.tipo_id } : (item.tipo ? { tipo: item.tipo } : {})),
+        };
+      }
+
+      if (autor) payload.atualizado_por = autor;
+
+      const resp = await fetch(url, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-KEY': apiKey,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      let body = {};
+      try { body = await resp.json(); } catch (_) {}
+      return { ok: resp.ok, status: resp.status, body };
+    }
+
     els.startBtn.addEventListener('click', async () => {
       const baseUrl = normalizeBaseUrl(els.apiUrl.value);
       const apiKey = els.apiKey.value.trim();
       const autor = els.atualizadoPor.value.trim();
+      const modo = els.modoOperacao.value;
 
       if (!baseUrl) {
         alert('Informe a URL base da API.');
@@ -793,8 +880,9 @@
       els.stopBtn.disabled = false;
       els.fileInput.disabled = true;
       els.sheetSelect.disabled = true;
+      els.modoOperacao.disabled = true;
 
-      addLog(`Iniciando envio para ${endpoint} (máx. ${getEffectiveRatePerMin()} req/min | intervalo ${minIntervalMs} ms).`, 'info');
+      addLog(`Iniciando modo "${modo}" (máx. ${getEffectiveRatePerMin()} req/min | intervalo ${minIntervalMs} ms).`, 'info');
 
       for (let i = 0; i < items.length; i++) {
         if (cancelRequested) {
@@ -814,51 +902,73 @@
         item.detalhe = 'Enviando...';
         updateRow(i);
 
-        const payload = {
-          codigo: item.codigo,
-          nome: item.nome,
-          categoria: item.categoria,
-          descricao: item.descricao,
-          preco_unitario: item.preco_unitario,
-          estoque: item.estoque,
-          ativo: item.ativo,
-        };
-        if (item.tipo_id && !isNaN(item.tipo_id)) {
-          payload.tipo_id = item.tipo_id;
-        } else if (item.tipo) {
-          payload.tipo = item.tipo;
-        }
-        if (autor) {
-          payload.atualizado_por = autor;
-        }
-
         try {
-          const resp = await fetch(endpoint, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-API-KEY': apiKey,
-            },
-            body: JSON.stringify(payload),
-          });
-
-          let body = {};
-          try {
-            body = await resp.json();
-          } catch (_) {}
-
-          if (resp.status === 201 || resp.status === 200) {
-            item.status = 'ok';
-            item.detalhe = body.message || 'Produto cadastrado';
-            addLog(`[OK] ${item.codigo} — ${item.nome}`, 'ok');
-          } else if (resp.status === 409) {
-            item.status = 'conflito';
-            item.detalhe = body.message || 'Código já existe';
-            addLog(`[409] ${item.codigo} já cadastrado.`, 'warn');
+          if (modo === 'update_price' || modo === 'update_stock' || modo === 'update_price_stock') {
+            const res = await patchPorCodigo(baseUrl, apiKey, item, autor, modo);
+            if (res.ok) {
+              item.status = 'updated';
+              const resumo = [
+                modo !== 'update_stock' && item.temPreco ? `R$ ${item.preco_unitario}` : null,
+                modo !== 'update_price' && item.temEstoque ? `estoque ${item.estoque}` : null,
+              ].filter(Boolean).join(', ');
+              item.detalhe = res.body.message || `Atualizado (${resumo})`;
+              addLog(`[PATCH OK] ${item.codigo} -> ${resumo}`, 'ok');
+            } else {
+              item.status = 'erro';
+              item.detalhe = `HTTP ${res.status}: ${res.body.message || 'Falha no PATCH'}`;
+              addLog(`[ERRO PATCH] ${item.codigo}: ${item.detalhe}`, 'err');
+            }
           } else {
-            item.status = 'erro';
-            item.detalhe = `HTTP ${resp.status}: ${body.message || body.detail || 'Falha'}`;
-            addLog(`[ERRO] ${item.codigo}: ${item.detalhe}`, 'err');
+            const payload = {
+              codigo: item.codigo,
+              nome: item.nome || item.codigo,
+              categoria: item.categoria,
+              descricao: item.descricao,
+              preco_unitario: item.preco_unitario,
+              estoque: item.estoque,
+              ativo: item.ativo,
+              ...(item.tipo_id && !isNaN(item.tipo_id) ? { tipo_id: item.tipo_id } : (item.tipo ? { tipo: item.tipo } : {})),
+              ...(autor ? { atualizado_por: autor } : {}),
+            };
+
+            const resp = await fetch(endpoint, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-API-KEY': apiKey,
+              },
+              body: JSON.stringify(payload),
+            });
+
+            let body = {};
+            try { body = await resp.json(); } catch (_) {}
+
+            if (resp.status === 201 || resp.status === 200) {
+              item.status = 'created';
+              item.detalhe = body.message || 'Produto cadastrado';
+              addLog(`[POST OK] ${item.codigo} — ${item.nome}`, 'ok');
+            } else if (resp.status === 409) {
+              if (modo === 'upsert') {
+                const res = await patchPorCodigo(baseUrl, apiKey, item, autor, 'upsert');
+                if (res.ok) {
+                  item.status = 'updated';
+                  item.detalhe = res.body.message || 'Atualizado via /codigo';
+                  addLog(`[409 -> PATCH OK] ${item.codigo}`, 'ok');
+                } else {
+                  item.status = 'erro';
+                  item.detalhe = `HTTP ${res.status}: ${res.body.message || 'Falha no PATCH'}`;
+                  addLog(`[ERRO PATCH] ${item.codigo}: ${item.detalhe}`, 'err');
+                }
+              } else {
+                item.status = 'conflito';
+                item.detalhe = body.message || 'Código já existe';
+                addLog(`[409] ${item.codigo} já cadastrado.`, 'warn');
+              }
+            } else {
+              item.status = 'erro';
+              item.detalhe = `HTTP ${resp.status}: ${body.message || body.detail || 'Falha'}`;
+              addLog(`[ERRO] ${item.codigo}: ${item.detalhe}`, 'err');
+            }
           }
         } catch (err) {
           item.status = 'erro';
@@ -868,7 +978,6 @@
 
         updateRow(i);
 
-        // Respeita o limite de no máximo 50 req/min (pausa o restante do intervalo)
         const elapsed = Date.now() - startedAt;
         const waitMs = Math.max(0, minIntervalMs - elapsed);
         if (waitMs > 0 && i < items.length - 1 && !cancelRequested) {
@@ -883,6 +992,7 @@
       els.stopBtn.disabled = true;
       els.fileInput.disabled = false;
       els.sheetSelect.disabled = false;
+      els.modoOperacao.disabled = false;
       els.startBtn.disabled = items.filter(i => i.status === 'pendente').length === 0;
       addLog('Processo finalizado.', 'info');
     });
