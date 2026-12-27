@@ -1,87 +1,9 @@
 (() => {
   const SESSION_KEY = "dusono_session";
-  const LOGGED_OUT_KEY = "dusono_session_logged_out";
   const API_KEY_STORAGE = "dusono_api_key_fabrica";
   const API_BASE_STORAGE = "dusono_api_base";
   const API_URL_STORAGE = "dusono_api_url";
   const DEFAULT_API_BASE = "http://127.0.0.1:8000";
-
-  const ALLOWED_ROLES = new Set(["gerente", "conferente"]);
-
-  function isLoginPage() {
-    const p = (location.pathname || "").toLowerCase();
-    return p.endsWith("/index.html") || p.endsWith("index.html") || p === "/";
-  }
-
-  function normalizeRole(raw) {
-    const role = String(raw || "").trim().toLowerCase();
-    return ALLOWED_ROLES.has(role) ? role : "";
-  }
-
-  function wasLoggedOut() {
-    try {
-      return sessionStorage.getItem(LOGGED_OUT_KEY) === "1";
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function markLoggedOut() {
-    try {
-      sessionStorage.setItem(LOGGED_OUT_KEY, "1");
-    } catch (_) {}
-  }
-
-  function clearLoggedOutFlag() {
-    try {
-      sessionStorage.removeItem(LOGGED_OUT_KEY);
-    } catch (_) {}
-  }
-
-  function clearSession({ redirect = false, keepApiKey = false } = {}) {
-    try {
-      localStorage.removeItem(SESSION_KEY);
-      if (!keepApiKey) {
-        localStorage.removeItem(API_KEY_STORAGE);
-      }
-    } catch (_) {}
-    markLoggedOut();
-
-    if (redirect && !isLoginPage()) {
-      location.replace("index.html");
-    }
-  }
-
-  function saveSession(sessionData, { apiKey } = {}) {
-    if (!sessionData || typeof sessionData !== "object") return false;
-    const papel = normalizeRole(sessionData.papel || sessionData.role);
-    const token = String(sessionData.token || sessionData.access_token || "").trim();
-    const resolvedKey = String(apiKey ?? sessionData.api_key ?? "").trim();
-
-    if (!papel || !token) {
-      clearSession({ redirect: false });
-      return false;
-    }
-
-    const payload = {
-      ...sessionData,
-      token,
-      papel,
-      api_key: resolvedKey,
-    };
-
-    try {
-      localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
-      if (resolvedKey) {
-        localStorage.setItem(API_KEY_STORAGE, resolvedKey);
-      }
-    } catch (_) {
-      return false;
-    }
-
-    clearLoggedOutFlag();
-    return true;
-  }
 
   function readSessionRaw() {
     try {
@@ -95,64 +17,34 @@
   }
 
   function getSession() {
-    if (wasLoggedOut() && !readSessionRaw()) {
-      return {
-        token: "",
-        apiKey: "",
-        baseUrl: "",
-        username: "Visitante",
-        papel: "",
-        authorized: false,
-      };
-    }
-
     const parsed = readSessionRaw();
     const fallbackApiKey = (localStorage.getItem(API_KEY_STORAGE) || "").trim();
 
     if (parsed) {
-      const token = String(parsed.token || parsed.access_token || "").trim();
-      const papel = normalizeRole(parsed.papel || parsed.role);
-      const authorized = Boolean(token && papel);
-
       return {
-        token: authorized ? token : "",
-        apiKey: authorized ? String(parsed.api_key || fallbackApiKey || "").trim() : "",
+        token: String(parsed.token || parsed.access_token || "").trim(),
+        apiKey: String(parsed.api_key || fallbackApiKey || "").trim(),
         baseUrl: String(parsed.base_url || "").trim(),
         username: String(parsed.username || parsed.nome || "Usuário").trim(),
-        papel,
-        authorized,
+        papel: String(parsed.papel || parsed.role || "operador").trim().toLowerCase(),
       };
     }
 
     return {
       token: "",
-      apiKey: "",
+      apiKey: fallbackApiKey,
       baseUrl: "",
       username: "Visitante",
-      papel: "",
-      authorized: false,
+      papel: "operador",
     };
   }
 
-  function hasValidSession() {
-    return getSession().authorized;
-  }
-
-  function enforceSessionGuard() {
-    if (isLoginPage()) return true;
-    if (wasLoggedOut() || !hasValidSession()) {
-      clearSession({ redirect: true });
-      return false;
-    }
-    return true;
-  }
-
   function getHeaders(extra = {}) {
-    const { token, apiKey, authorized } = getSession();
+    const { token, apiKey } = getSession();
     return {
       "Content-Type": "application/json",
-      ...(authorized && token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(authorized && apiKey ? { "X-API-KEY": apiKey } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(apiKey ? { "X-API-KEY": apiKey } : {}),
       ...extra,
     };
   }
@@ -197,11 +89,6 @@
   }
 
   async function apiFetch(path, { method = "GET", body, headers, signal, timeoutMs = 45000 } = {}) {
-    const isLoginRequest = /\/api\/v1\/login\/?$/i.test(String(path || ""));
-    if (!isLoginRequest && !enforceSessionGuard()) {
-      throw new Error("Acesso restrito a gerente ou conferente.");
-    }
-
     const ctrl = new AbortController();
     let timedOut = false;
 
@@ -226,16 +113,13 @@
         signal: ctrl.signal,
       });
 
-      if (resp.status === 401 || resp.status === 403) {
+      if (resp.status === 401) {
         const hasSession = Boolean(readSessionRaw());
-        if (resp.status === 401 || !isLoginRequest) {
-          clearSession({ redirect: hasSession && !isLoginRequest });
+        localStorage.removeItem(SESSION_KEY);
+        if (hasSession && !location.pathname.endsWith("/index.html") && !location.pathname.endsWith("index.html")) {
+          location.href = "index.html";
         }
-        throw new Error(
-          resp.status === 401
-            ? "Sessão expirada ou não autorizada (401)."
-            : "Acesso negado (403)."
-        );
+        throw new Error("Sessão expirada ou não autorizada (401).");
       }
 
       if (!resp.ok) {
@@ -307,26 +191,8 @@
     });
   }
 
-  // Bloqueia retorno via bfcache (botão Voltar) após encerrar sessão
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted || wasLoggedOut()) {
-      enforceSessionGuard();
-    }
-  });
-
-  window.addEventListener("popstate", () => {
-    enforceSessionGuard();
-  });
-
-  enforceSessionGuard();
-
   window.Dusono = {
-    ALLOWED_ROLES,
     getSession,
-    hasValidSession,
-    saveSession,
-    clearSession,
-    enforceSessionGuard,
     getHeaders,
     apiUrl,
     apiFetch,
