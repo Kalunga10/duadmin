@@ -2,7 +2,7 @@
   <div class="module-header">
     <div>
       <h2 class="module-title">Pedidos</h2>
-      <p class="module-subtitle">Conferência, atualização de status e detalhes dos pedidos</p>
+      <p class="module-subtitle">Conferência, atualização de status, NF-e e detalhes dos pedidos</p>
     </div>
     <div class="btn-row">
       <button type="button" class="btn btn-outline" data-action="atualizar">Atualizar</button>
@@ -14,29 +14,39 @@
       type="search"
       class="input"
       data-role="busca"
-      placeholder="Buscar por número, parceiro ou observação..."
-      style="min-width:260px;"
+      placeholder="Buscar por número, NF-e, loja, CNPJ, item ou observação..."
+      style="min-width:280px;"
     />
     <select class="select" data-role="filtro-status">
       <option value="">Todos os status</option>
-      <option value="pendente">Pendente</option>
+      <option value="criado">Criado</option>
+      <option value="em_analise">Em análise</option>
+      <option value="aprovado">Aprovado</option>
       <option value="em_producao">Em produção</option>
       <option value="faturado">Faturado</option>
+      <option value="em_rota">Em rota</option>
       <option value="entregue">Entregue</option>
+      <option value="enviado">Enviado</option>
       <option value="cancelado">Cancelado</option>
     </select>
     <span class="badge" data-role="contador">0 pedidos</span>
   </div>
+
+  <!-- Resumo em cards por loja -->
+  <div
+    data-role="cards-lojas"
+    style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; margin-bottom:16px;"
+  ></div>
 
   <div class="table-wrap">
     <table class="data-table">
       <thead>
         <tr>
           <th>Pedido</th>
-          <th>Data</th>
+          <th>Data/Hora</th>
           <th>Parceiro</th>
-          <th>Itens</th>
-          <th>Valor Total</th>
+          <th>Itens / Un.</th>
+          <th>Total Congelado</th>
           <th>Status</th>
           <th>Ações</th>
         </tr>
@@ -47,26 +57,38 @@
     </table>
   </div>
 
-  <!-- Modal de detalhes e alteração de status -->
+  <!-- Modal de detalhes, NF-e e alteração de status -->
   <div
     data-role="modal"
     style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); align-items:center; justify-content:center; padding:16px; z-index:50;"
   >
-    <div class="card" style="width:100%; max-width:680px; padding:20px; max-height:90vh; overflow:auto;">
+    <div class="card" style="width:100%; max-width:740px; padding:20px; max-height:90vh; overflow:auto;">
       <div class="module-header" style="margin-bottom:12px;">
         <h3 class="module-title" data-role="modal-titulo">Detalhes do pedido</h3>
         <button type="button" class="btn btn-outline" data-action="fechar-modal">✕</button>
       </div>
 
-      <div data-role="modal-resumo" style="font-size:13px; margin-bottom:14px; display:grid; gap:4px;"></div>
+      <div
+        data-role="modal-resumo"
+        style="font-size:13px; margin-bottom:12px; padding:10px 14px; border-radius:8px; background:#E8EAF6; color:#1B2380; display:grid; gap:4px;"
+      ></div>
+
+      <div
+        data-role="modal-nfe"
+        style="display:none; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; padding:10px 12px; border:1px solid #CBD5E1; border-radius:8px; background:#F8FAFC; font-size:12px;"
+      >
+        <div data-role="modal-nfe-texto"></div>
+        <button type="button" class="btn btn-outline" data-action="copiar-nfe">Copiar chave</button>
+      </div>
 
       <div class="table-wrap" style="margin-bottom:14px;">
         <table class="data-table">
           <thead>
             <tr>
+              <th>Código</th>
               <th>Produto</th>
               <th>Qtd</th>
-              <th>Unitário</th>
+              <th>Preço Congelado</th>
               <th>Subtotal</th>
             </tr>
           </thead>
@@ -78,14 +100,21 @@
         <label style="font-size:12px; font-weight:600; display:flex; align-items:center; gap:8px;">
           <span>Alterar status</span>
           <select class="select" data-role="modal-status">
-            <option value="pendente">Pendente</option>
+            <option value="criado">Criado</option>
+            <option value="em_analise">Em análise</option>
+            <option value="aprovado">Aprovado</option>
             <option value="em_producao">Em produção</option>
             <option value="faturado">Faturado</option>
+            <option value="em_rota">Em rota</option>
             <option value="entregue">Entregue</option>
+            <option value="enviado">Enviado</option>
             <option value="cancelado">Cancelado</option>
           </select>
         </label>
         <div class="btn-row">
+          <button type="button" class="btn btn-outline" data-action="confirmar-entrega" style="display:none;">
+            Confirmar entrega
+          </button>
           <button type="button" class="btn btn-outline" data-action="fechar-modal">Fechar</button>
           <button type="button" class="btn btn-primary" data-action="salvar-status">Salvar status</button>
         </div>
