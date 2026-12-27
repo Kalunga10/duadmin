@@ -15,6 +15,11 @@
     state.cleanups.push(() => el.removeEventListener(evt, fn));
   }
 
+  function setField(form, name, value) {
+    const el = form?.elements?.[name];
+    if (el) el.value = value ?? "";
+  }
+
   function normalizarLista(data) {
     if (Array.isArray(data)) return data;
     for (const k of ["resultados", "items", "parceiros", "results", "data"]) {
@@ -34,6 +39,7 @@
   function renderTabela() {
     const tbody = q('[data-role="tbody"]');
     const contador = q('[data-role="contador"]');
+    const headerCount = q("thead th")?.length || 8;
     if (!tbody) return;
 
     const termo = (q('[data-role="busca"]')?.value || "").trim().toLowerCase();
@@ -51,9 +57,11 @@
         p.razao_social,
         p.documento,
         p.cnpj,
+        p.login,
         p.cidade,
         p.estado,
         p.uf,
+        p.responsavel,
         p.contato,
         p.telefone,
         p.whatsapp,
@@ -70,24 +78,35 @@
     }
 
     if (!filtrados.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Nenhum parceiro encontrado.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${headerCount}" class="empty-state">Nenhum parceiro encontrado.</td></tr>`;
       return;
     }
 
+    const temColunaCredito = headerCount >= 8;
+
     tbody.innerHTML = filtrados.map((p) => {
       const id = p.id ?? "";
-      const nome = p.razao_social || p.nome_fantasia || p.nome || "-";
-      const doc = p.cnpj || p.documento || "-";
+      const titulo = p.nome_fantasia || p.razao_social || p.nome || "-";
+      const subtitulo =
+        p.nome_fantasia && p.razao_social && p.nome_fantasia !== p.razao_social
+          ? `<div style="font-size:11px; color:var(--text-muted);">${Dusono.escapeHtml(p.razao_social)}</div>`
+          : "";
+      const doc = [p.cnpj || p.documento, p.login].filter(Boolean).join(" · ") || "-";
       const local = [p.cidade, p.estado || p.uf].filter(Boolean).join("/") || "-";
-      const contato = p.telefone || p.whatsapp || p.email || p.contato || "-";
+      const contato = p.whatsapp || p.telefone || p.email || p.contato || "-";
       const ativo = isAtivo(p);
+      const colCredito = temColunaCredito
+        ? `<td><b>${Dusono.escapeHtml(Dusono.formatMoney(p.credito_disponivel ?? 0))}</b> <span style="color:var(--text-muted);">/ ${Dusono.escapeHtml(Dusono.formatMoney(p.limite_credito ?? 0))}</span></td>`
+        : "";
+
       return `
         <tr>
           <td>${Dusono.escapeHtml(id)}</td>
-          <td><b>${Dusono.escapeHtml(nome)}</b></td>
+          <td><b>${Dusono.escapeHtml(titulo)}</b>${subtitulo}</td>
           <td>${Dusono.escapeHtml(doc)}</td>
           <td>${Dusono.escapeHtml(local)}</td>
           <td>${Dusono.escapeHtml(contato)}</td>
+          ${colCredito}
           <td><span class="badge ${ativo ? "badge-success" : "badge-danger"}">${ativo ? "Ativo" : "Inativo"}</span></td>
           <td>
             <div class="btn-row">
@@ -106,14 +125,35 @@
     const titulo = q('[data-role="modal-titulo"]');
     if (!modal || !form) return;
 
+    const ativo = parceiro ? isAtivo(parceiro) : true;
+    const nomeBase = parceiro?.razao_social || parceiro?.nome_fantasia || parceiro?.nome || "";
+    const docBase = parceiro?.cnpj || parceiro?.documento || "";
+    const ufBase = parceiro?.estado || parceiro?.uf || "";
+    const contatoBase = parceiro?.telefone || parceiro?.whatsapp || parceiro?.email || parceiro?.contato || "";
+
     form.reset();
-    form.elements.id.value = parceiro?.id ?? "";
-    form.elements.nome.value = parceiro?.razao_social || parceiro?.nome_fantasia || parceiro?.nome || "";
-    form.elements.documento.value = parceiro?.cnpj || parceiro?.documento || "";
-    form.elements.status.value = parceiro ? (isAtivo(parceiro) ? "ativo" : "inativo") : "ativo";
-    form.elements.cidade.value = parceiro?.cidade || "";
-    form.elements.uf.value = parceiro?.estado || parceiro?.uf || "";
-    form.elements.contato.value = parceiro?.telefone || parceiro?.whatsapp || parceiro?.email || parceiro?.contato || "";
+    setField(form, "id", parceiro?.id ?? "");
+    setField(form, "razao_social", parceiro?.razao_social || nomeBase);
+    setField(form, "nome_fantasia", parceiro?.nome_fantasia || "");
+    setField(form, "nome", nomeBase);
+    setField(form, "cnpj", parceiro?.cnpj || docBase);
+    setField(form, "documento", docBase);
+    setField(form, "login", parceiro?.login || "");
+    setField(form, "senha", "");
+    setField(form, "ativo", ativo ? "true" : "false");
+    setField(form, "status", ativo ? "ativo" : "inativo");
+    setField(form, "limite_credito", parceiro?.limite_credito ?? "0.00");
+    setField(form, "endereco", parceiro?.endereco || "");
+    setField(form, "cidade", parceiro?.cidade || "");
+    setField(form, "cep", parceiro?.cep || "");
+    setField(form, "estado", ufBase);
+    setField(form, "uf", ufBase);
+    setField(form, "telefone", parceiro?.telefone || contatoBase);
+    setField(form, "whatsapp", parceiro?.whatsapp || "");
+    setField(form, "email", parceiro?.email || "");
+    setField(form, "responsavel", parceiro?.responsavel || "");
+    setField(form, "telefone_responsavel", parceiro?.telefone_responsavel || "");
+    setField(form, "contato", contatoBase);
 
     if (titulo) titulo.textContent = parceiro ? `Editar parceiro #${parceiro.id}` : "Novo parceiro";
     modal.style.display = "flex";
@@ -128,6 +168,7 @@
     state.abortCtrl?.abort();
     state.abortCtrl = new AbortController();
     const tbody = q('[data-role="tbody"]');
+    const headerCount = q("thead th")?.length || 8;
 
     Dusono.setLoading(true, "Carregando parceiros");
     try {
@@ -137,7 +178,7 @@
     } catch (err) {
       if (err.name === "AbortError") return;
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Erro ao carregar parceiros: ${Dusono.escapeHtml(err.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${headerCount}" class="empty-state">Erro ao carregar parceiros: ${Dusono.escapeHtml(err.message)}</td></tr>`;
       }
     } finally {
       Dusono.setLoading(false);
@@ -147,27 +188,43 @@
   async function salvarForm(ev) {
     ev.preventDefault();
     const form = ev.currentTarget;
-    const id = form.elements.id.value.trim();
-    const status = form.elements.status.value;
-    const ativo = status === "ativo";
-    const uf = form.elements.uf.value.trim().toUpperCase();
-    const nome = form.elements.nome.value.trim();
-    const doc = form.elements.documento.value.trim();
-    const contato = form.elements.contato.value.trim();
+    const el = form.elements;
+
+    const id = (el.id?.value || "").trim();
+    const razaoSocial = (el.razao_social?.value || el.nome?.value || "").trim();
+    const nomeFantasia = (el.nome_fantasia?.value || "").trim();
+    const cnpj = (el.cnpj?.value || el.documento?.value || "").trim();
+    const login = (el.login?.value || "").trim();
+    const estado = (el.estado?.value || el.uf?.value || "").trim().toUpperCase();
+    const telefone = (el.telefone?.value || el.contato?.value || "").trim();
+
+    const ativo = el.ativo
+      ? el.ativo.value === "true"
+      : (el.status?.value || "ativo").toLowerCase() === "ativo";
 
     const payload = {
-      razao_social: nome,
-      nome,
-      cnpj: doc,
-      documento: doc,
+      razao_social: razaoSocial,
+      nome_fantasia: nomeFantasia,
+      cnpj,
+      endereco: (el.endereco?.value || "").trim(),
+      cidade: (el.cidade?.value || "").trim(),
+      cep: (el.cep?.value || "").trim(),
+      estado,
+      telefone,
+      whatsapp: (el.whatsapp?.value || "").trim(),
+      responsavel: (el.responsavel?.value || "").trim(),
+      telefone_responsavel: (el.telefone_responsavel?.value || "").trim(),
+      email: (el.email?.value || "").trim(),
       ativo,
-      status,
-      cidade: form.elements.cidade.value.trim(),
-      estado: uf,
-      uf,
-      telefone: contato,
-      contato,
     };
+
+    if (login) payload.login = login;
+    if (el.limite_credito) {
+      payload.limite_credito = String(el.limite_credito.value || "0.00");
+    }
+
+    const senha = (el.senha?.value || "").trim();
+    if (!id && senha) payload.senha = senha;
 
     Dusono.setLoading(true, "Salvando parceiro");
     try {
@@ -202,7 +259,7 @@
     try {
       await Dusono.apiFetch(`${ENDPOINT}/${encodeURIComponent(id)}/`, {
         method: "PATCH",
-        body: { ativo: novoAtivo, status: novoAtivo ? "ativo" : "inativo" },
+        body: { ativo: novoAtivo },
         timeoutMs: 45000,
       });
       await carregarDados();

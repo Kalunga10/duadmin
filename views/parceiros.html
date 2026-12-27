@@ -2,7 +2,7 @@
   <div class="module-header">
     <div>
       <h2 class="module-title">Parceiros</h2>
-      <p class="module-subtitle">Cadastro, busca e status dos parceiros comerciais</p>
+      <p class="module-subtitle">Cadastro, crédito, login, API Keys e status dos parceiros comerciais</p>
     </div>
     <div class="btn-row">
       <button type="button" class="btn btn-primary" data-action="novo-parceiro">+ Novo parceiro</button>
@@ -11,7 +11,7 @@
   </div>
 
   <div class="toolbar">
-    <input type="search" class="input" data-role="busca" placeholder="Buscar por nome, CNPJ ou cidade..." style="min-width:260px;" />
+    <input type="search" class="input" data-role="busca" placeholder="Buscar por razão social, fantasia, CNPJ, login ou cidade..." style="min-width:280px;" />
     <select class="select" data-role="filtro-status">
       <option value="">Todos os status</option>
       <option value="ativo">Ativo</option>
@@ -25,59 +25,170 @@
       <thead>
         <tr>
           <th>ID</th>
-          <th>Nome / Razão Social</th>
-          <th>CNPJ / Doc</th>
+          <th>Parceiro (Fantasia / Razão)</th>
+          <th>CNPJ / Login</th>
           <th>Cidade / UF</th>
           <th>Contato</th>
+          <th>Crédito (Disp. / Lim.)</th>
           <th>Status</th>
           <th>Ações</th>
         </tr>
       </thead>
       <tbody data-role="tbody">
-        <tr><td colspan="7" class="empty-state">Carregando parceiros...</td></tr>
+        <tr><td colspan="8" class="empty-state">Carregando parceiros...</td></tr>
       </tbody>
     </table>
   </div>
 
-  <!-- Modal simples de cadastro/edição -->
+  <!-- Modal de cadastro/edição alinhado ao backend -->
   <div data-role="modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); align-items:center; justify-content:center; padding:16px; z-index:50;">
-    <div class="card" style="width:100%; max-width:520px; padding:20px;">
+    <div class="card" style="width:100%; max-width:640px; padding:20px; max-height:92vh; overflow:auto;">
       <div class="module-header" style="margin-bottom:12px;">
         <h3 class="module-title" data-role="modal-titulo">Novo parceiro</h3>
         <button type="button" class="btn btn-outline" data-action="fechar-modal">✕</button>
       </div>
       <form data-role="form" style="display:grid; gap:10px;">
         <input type="hidden" name="id" />
-        <label style="font-size:12px; font-weight:600;">Nome / Razão Social
-          <input type="text" class="input" name="nome" required style="width:100%; margin-top:4px;" />
-        </label>
+
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-          <label style="font-size:12px; font-weight:600;">CNPJ / Documento
-            <input type="text" class="input" name="documento" style="width:100%; margin-top:4px;" />
+          <label style="font-size:12px; font-weight:600;">Razão social *
+            <input type="text" class="input" name="razao_social" required style="width:100%; margin-top:4px;" />
+          </label>
+          <label style="font-size:12px; font-weight:600;">Nome fantasia
+            <input type="text" class="input" name="nome_fantasia" style="width:100%; margin-top:4px;" />
+          </label>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 120px; gap:10px;">
+          <label style="font-size:12px; font-weight:600;">CNPJ
+            <input type="text" class="input" name="cnpj" style="width:100%; margin-top:4px;" />
+          </label>
+          <label style="font-size:12px; font-weight:600;">Login *
+            <input type="text" class="input" name="login" required style="width:100%; margin-top:4px;" />
           </label>
           <label style="font-size:12px; font-weight:600;">Status
-            <select class="select" name="status" style="width:100%; margin-top:4px;">
-              <option value="ativo">Ativo</option>
-              <option value="inativo">Inativo</option>
+            <select class="select" name="ativo" style="width:100%; margin-top:4px;">
+              <option value="true">Ativo</option>
+              <option value="false">Inativo</option>
             </select>
           </label>
         </div>
-        <div style="display:grid; grid-template-columns:2fr 1fr; gap:10px;">
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <label style="font-size:12px; font-weight:600;">Senha inicial (apenas criação)
+            <input type="password" class="input" name="senha" autocomplete="new-password" style="width:100%; margin-top:4px;" />
+          </label>
+          <label style="font-size:12px; font-weight:600;">Limite de crédito (R$)
+            <input type="number" step="0.01" min="0" class="input" name="limite_credito" value="0.00" style="width:100%; margin-top:4px;" />
+          </label>
+        </div>
+
+        <label style="font-size:12px; font-weight:600;">Endereço
+          <input type="text" class="input" name="endereco" style="width:100%; margin-top:4px;" />
+        </label>
+
+        <div style="display:grid; grid-template-columns:2fr 1fr 90px; gap:10px;">
           <label style="font-size:12px; font-weight:600;">Cidade
             <input type="text" class="input" name="cidade" style="width:100%; margin-top:4px;" />
           </label>
+          <label style="font-size:12px; font-weight:600;">CEP
+            <input type="text" class="input" name="cep" style="width:100%; margin-top:4px;" />
+          </label>
           <label style="font-size:12px; font-weight:600;">UF
-            <input type="text" class="input" name="uf" maxlength="2" style="width:100%; margin-top:4px;" />
+            <input type="text" class="input" name="estado" maxlength="2" style="width:100%; margin-top:4px; text-transform:uppercase;" />
           </label>
         </div>
-        <label style="font-size:12px; font-weight:600;">Telefone / E-mail
-          <input type="text" class="input" name="contato" style="width:100%; margin-top:4px;" />
-        </label>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+          <label style="font-size:12px; font-weight:600;">Telefone
+            <input type="text" class="input" name="telefone" style="width:100%; margin-top:4px;" />
+          </label>
+          <label style="font-size:12px; font-weight:600;">WhatsApp
+            <input type="text" class="input" name="whatsapp" style="width:100%; margin-top:4px;" />
+          </label>
+          <label style="font-size:12px; font-weight:600;">E-mail
+            <input type="email" class="input" name="email" style="width:100%; margin-top:4px;" />
+          </label>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <label style="font-size:12px; font-weight:600;">Responsável
+            <input type="text" class="input" name="responsavel" style="width:100%; margin-top:4px;" />
+          </label>
+          <label style="font-size:12px; font-weight:600;">Telefone do responsável
+            <input type="text" class="input" name="telefone_responsavel" style="width:100%; margin-top:4px;" />
+          </label>
+        </div>
+
         <div class="btn-row" style="justify-content:flex-end; margin-top:8px;">
           <button type="button" class="btn btn-outline" data-action="fechar-modal">Cancelar</button>
           <button type="submit" class="btn btn-primary">Salvar</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal de redefinição de senha (gerente) -->
+  <div data-role="modal-senha" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); align-items:center; justify-content:center; padding:16px; z-index:55;">
+    <div class="card" style="width:100%; max-width:440px; padding:20px;">
+      <div class="module-header" style="margin-bottom:12px;">
+        <h3 class="module-title" data-role="senha-titulo">Redefinir senha</h3>
+        <button type="button" class="btn btn-outline" data-action="fechar-senha">✕</button>
+      </div>
+      <form data-role="form-senha" style="display:grid; gap:10px;">
+        <input type="hidden" name="parceiro_id" />
+        <label style="font-size:12px; font-weight:600;">Nova senha (mín. 6 caracteres) *
+          <input type="password" class="input" name="nova_senha" minlength="6" required autocomplete="new-password" style="width:100%; margin-top:4px;" />
+        </label>
+        <div class="btn-row" style="justify-content:flex-end; margin-top:8px;">
+          <button type="button" class="btn btn-outline" data-action="fechar-senha">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar senha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de gestão de API Keys (gerente) -->
+  <div data-role="modal-keys" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); align-items:center; justify-content:center; padding:16px; z-index:55;">
+    <div class="card" style="width:100%; max-width:740px; padding:20px; max-height:90vh; overflow:auto;">
+      <div class="module-header" style="margin-bottom:12px;">
+        <div>
+          <h3 class="module-title" data-role="keys-titulo">API Keys do parceiro</h3>
+          <p class="module-subtitle" data-role="keys-subtitulo"></p>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" data-action="gerar-key">+ Gerar nova chave</button>
+          <button type="button" class="btn btn-outline" data-action="fechar-keys">✕</button>
+        </div>
+      </div>
+
+      <div data-role="key-secret-box" style="display:none; margin-bottom:12px; padding:12px; border:1px solid #f59e0b; background:#fffbeb; border-radius:8px;">
+        <div style="font-size:12px; font-weight:700; color:#92400e; margin-bottom:6px;">
+          Copie esta API Key agora (ela não será exibida novamente):
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="text" readonly class="input" data-role="key-secret-value" style="flex:1; font-family:monospace;" />
+          <button type="button" class="btn btn-outline" data-action="copiar-key">Copiar</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Cliente</th>
+              <th>Prefixo</th>
+              <th>Status</th>
+              <th>Último uso</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody data-role="keys-tbody">
+            <tr><td colspan="6" class="empty-state">Nenhuma chave carregada.</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 </section>
