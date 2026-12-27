@@ -248,11 +248,12 @@
       renderAlerts();
     });
     document.getElementById("btnTrocarUsuario").addEventListener("click", () => {
-      localStorage.removeItem("dusono_session");
-      location.href = "index.html";
+      Dusono.clearSessionAndRedirect();
     });
     document.getElementById("btnSair").addEventListener("click", () => {
-      if (confirm("Deseja sair?")) { localStorage.removeItem("dusono_session"); location.href = "index.html"; }
+      if (confirm("Deseja sair?")) {
+        Dusono.clearSessionAndRedirect();
+      }
     });
     window.addEventListener("hashchange", () => {
       const rota = location.hash.replace(/^#\/?/, "") || "home";
