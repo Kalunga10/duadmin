@@ -6,7 +6,7 @@
     container: null,
     items: [],
     lojas: [],
-    lojaFiltroChave: "",
+    lojaSelecionadaChave: null,
     pedidoAtual: null,
     abortCtrl: null,
     cleanups: [],
@@ -80,15 +80,26 @@
     return p?.parceiro_cnpj || p?.loja?.cnpj || "";
   }
 
-  function resolverNomeLoja(pedido) {
+  function buscarLojaMatch(pedido) {
     const cnpj = soDigitos(cnpjParceiro(pedido));
-    if (cnpj && state.lojas.length) {
-      const match = state.lojas.find((l) => soDigitos(l.cnpj) === cnpj);
-      if (match) {
-        return match.nome_fantasia || match.razao_social || match.nome || nomeParceiro(pedido);
-      }
+    if (!cnpj || !state.lojas.length) return null;
+    return state.lojas.find((l) => soDigitos(l.cnpj) === cnpj) || null;
+  }
+
+  function resolverNomeLoja(pedido) {
+    const match = buscarLojaMatch(pedido);
+    if (match) {
+      return match.nome_fantasia || match.razao_social || match.nome || nomeParceiro(pedido);
     }
     return nomeParceiro(pedido);
+  }
+
+  function resolverLocalLoja(pedido) {
+    const match = buscarLojaMatch(pedido);
+    const lojaObj = match || (pedido?.loja && typeof pedido.loja === "object" ? pedido.loja : null);
+    const cidade = lojaObj?.cidade || "";
+    const uf = lojaObj?.estado || lojaObj?.uf || "";
+    return [cidade, uf].filter(Boolean).join(" - ") || cnpjParceiro(pedido) || "-";
   }
 
   function chaveLojaPedido(pedido) {
@@ -167,79 +178,11 @@
     }, 0);
   }
 
-  function renderCardsLojas() {
-    const grid = q('[data-role="cards-lojas"]');
-    if (!grid) return;
-
-    const statusFiltro = normalizarStatus(q('[data-role="filtro-status"]')?.value || "");
-    const base = statusFiltro
-      ? state.items.filter((p) => normalizarStatus(p.status) === statusFiltro)
-      : state.items;
-
-    const mapa = new Map();
-    for (const p of base) {
-      const chave = chaveLojaPedido(p);
-      const atual = mapa.get(chave) || {
-        chave,
-        nome: resolverNomeLoja(p),
-        qtdPedidos: 0,
-        unidades: 0,
-        total: 0,
-        emRota: 0,
-      };
-      atual.qtdPedidos += 1;
-      atual.unidades += itensPedido(p).reduce(
-        (acc, it) => acc + Number(it.quantidade ?? it.qtd ?? 0),
-        0
-      );
-      atual.total += valorPedido(p);
-      if (normalizarStatus(p.status) === "em_rota") atual.emRota += 1;
-      mapa.set(chave, atual);
-    }
-
-    const cards = Array.from(mapa.values()).sort((a, b) => b.total - a.total);
-    if (!cards.length) {
-      grid.innerHTML = "";
-      return;
-    }
-
-    grid.innerHTML = cards
-      .map((c) => {
-        const ativo = state.lojaFiltroChave === c.chave;
-        const borda = ativo ? "#1B2380" : "#CBD5E1";
-        const fundo = ativo ? "#E8EAF6" : "#F8FAFC";
-        return `
-          <button
-            type="button"
-            data-loja-chave="${Dusono.escapeHtml(c.chave)}"
-            style="text-align:left; border:1.5px solid ${borda}; background:${fundo}; border-radius:10px; padding:12px 14px; cursor:pointer; display:grid; gap:4px;"
-          >
-            <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
-              <strong style="color:#0F172A; font-size:14px;">${Dusono.escapeHtml(c.nome)}</strong>
-              <span class="badge">${c.qtdPedidos} ped.</span>
-            </div>
-            <div style="font-size:12px; color:#64748B;">${c.unidades} un.${c.emRota ? ` · ${c.emRota} em rota` : ""}</div>
-            <div style="font-size:16px; font-weight:800; color:#1B2380; margin-top:2px;">${Dusono.escapeHtml(Dusono.formatMoney(c.total))}</div>
-          </button>
-        `;
-      })
-      .join("");
-  }
-
-  function renderTabela() {
-    const tbody = q('[data-role="tbody"]');
-    const contador = q('[data-role="contador"]');
-    if (!tbody) return;
-
-    renderCardsLojas();
-
+  function pedidosFiltradosBase() {
     const termo = (q('[data-role="busca"]')?.value || "").trim().toLowerCase();
     const statusFiltro = normalizarStatus(q('[data-role="filtro-status"]')?.value || "");
 
-    const filtrados = state.items.filter((p) => {
-      if (state.lojaFiltroChave && chaveLojaPedido(p) !== state.lojaFiltroChave) {
-        return false;
-      }
+    return state.items.filter((p) => {
       const st = normalizarStatus(p.status);
       if (statusFiltro && st !== statusFiltro) return false;
       if (!termo) return true;
@@ -263,29 +206,143 @@
         .toLowerCase();
       return blob.includes(termo);
     });
+  }
+
+  function renderCardsEWidgets() {
+    const grid = q('[data-role="cards-lojas"]');
+    const contador = q('[data-role="contador"]');
+    const filtrados = pedidosFiltradosBase();
 
     if (contador) {
       contador.textContent = `${filtrados.length} ${filtrados.length === 1 ? "pedido" : "pedidos"}`;
     }
 
-    if (!filtrados.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Nenhum pedido encontrado.</td></tr>`;
+    const mapa = new Map();
+    for (const p of filtrados) {
+      const chave = chaveLojaPedido(p);
+      const match = buscarLojaMatch(p);
+      const atual = mapa.get(chave) || {
+        chave,
+        idExibicao: match?.id ?? "-",
+        nome: resolverNomeLoja(p),
+        local: resolverLocalLoja(p),
+        pedidos: [],
+        unidades: 0,
+        total: 0,
+        emRota: 0,
+        pendentes: 0,
+      };
+      const st = normalizarStatus(p.status);
+      atual.pedidos.push(p);
+      atual.unidades += itensPedido(p).reduce(
+        (acc, it) => acc + Number(it.quantidade ?? it.qtd ?? 0),
+        0
+      );
+      atual.total += valorPedido(p);
+      if (st === "em_rota") atual.emRota += 1;
+      if (["criado", "em_analise", "aprovado", "em_producao"].includes(st)) {
+        atual.pendentes += 1;
+      }
+      mapa.set(chave, atual);
+    }
+
+    const lojasCards = Array.from(mapa.values()).sort((a, b) => b.total - a.total);
+    const totalValor = filtrados.reduce((acc, p) => acc + valorPedido(p), 0);
+    const totalRota = filtrados.filter((p) => {
+      const st = normalizarStatus(p.status);
+      return st === "em_rota" || ["criado", "em_analise", "aprovado", "em_producao"].includes(st);
+    }).length;
+
+    const kpiTotal = q('[data-role="kpi-total"]');
+    const kpiLojas = q('[data-role="kpi-lojas"]');
+    const kpiRota = q('[data-role="kpi-rota"]');
+    if (kpiTotal) kpiTotal.textContent = Dusono.formatMoney(totalValor);
+    if (kpiLojas) kpiLojas.textContent = `${lojasCards.length} loja(s)`;
+    if (kpiRota) kpiRota.textContent = `${totalRota} pedido(s)`;
+
+    if (!grid) return;
+    if (!lojasCards.length) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Nenhum pedido encontrado para o filtro atual.</div>`;
       return;
     }
 
-    try {
-      tbody.innerHTML = filtrados
+    grid.innerHTML = lojasCards
+      .map((c) => {
+        const temRota = c.emRota > 0;
+        const borda = temRota ? "#93C5FD" : "#86EFAC";
+        const fundo = temRota ? "#EFF6FF" : "#F0FDF4";
+        const pillBg = temRota ? "#DBEAFE" : "#DCFCE7";
+        const pillFg = temRota ? "#1E40AF" : "#166534";
+        const pillTxt = temRota ? `${c.emRota} EM ROTA` : `${c.pedidos.length} PEDIDO(S)`;
+        const btnBg = temRota ? "#1B2380" : "#15803D";
+
+        return `
+          <div style="border:1.5px solid ${borda}; background:${fundo}; border-radius:12px; padding:16px; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                <span style="font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px; background:${pillBg}; color:${pillFg};">
+                  ${Dusono.escapeHtml(pillTxt)}
+                </span>
+                <span style="font-size:12px; font-weight:600; color:#64748B;">#${Dusono.escapeHtml(c.idExibicao)}</span>
+              </div>
+              <div style="font-size:16px; font-weight:700; color:#0F172A;">${Dusono.escapeHtml(c.nome)}</div>
+              <div style="font-size:12px; color:#64748B; margin-top:2px;">${Dusono.escapeHtml(c.local)}</div>
+              <div style="font-size:21px; font-weight:800; color:#0F172A; margin-top:10px;">
+                ${Dusono.escapeHtml(Dusono.formatMoney(c.total))}
+              </div>
+              <div style="font-size:12px; color:#475569; margin-top:2px;">
+                ${c.pedidos.length} pedido(s) · ${c.unidades} un.
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-primary"
+              data-abrir-loja="${Dusono.escapeHtml(c.chave)}"
+              style="width:100%; background:${btnBg}; border-color:${btnBg};"
+            >
+              Ver pedidos (${c.pedidos.length})
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+
+    if (state.lojaSelecionadaChave) {
+      renderModalLoja(state.lojaSelecionadaChave, filtrados);
+    }
+  }
+
+  function renderModalLoja(chave, listaBase = null) {
+    const modal = q('[data-role="modal-loja"]');
+    const titulo = q('[data-role="modal-loja-titulo"]');
+    const subtitulo = q('[data-role="modal-loja-subtitulo"]');
+    const tbody = q('[data-role="modal-loja-tbody"]');
+    if (!modal || !tbody) return;
+
+    const base = listaBase || pedidosFiltradosBase();
+    const pedidosLoja = base.filter((p) => chaveLojaPedido(p) === chave);
+    const primeiro = pedidosLoja[0] || state.items.find((p) => chaveLojaPedido(p) === chave);
+
+    const nome = primeiro ? resolverNomeLoja(primeiro) : "Loja";
+    const total = pedidosLoja.reduce((acc, p) => acc + valorPedido(p), 0);
+
+    if (titulo) titulo.textContent = `Pedidos — ${nome}`;
+    if (subtitulo) {
+      subtitulo.textContent = `${pedidosLoja.length} pedido(s) · Total congelado: ${Dusono.formatMoney(total)}`;
+    }
+
+    if (!pedidosLoja.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Nenhum pedido para esta loja no filtro atual.</td></tr>`;
+    } else {
+      tbody.innerHTML = pedidosLoja
         .map((p) => {
           const id = p.id ?? p.numero ?? "";
           const numero = p.numero || p.id || "-";
-          const dataHora = formatarDataHora(p);
-          const parceiro = resolverNomeLoja(p);
           const itens = itensPedido(p);
           const unidades = itens.reduce((acc, it) => acc + Number(it.quantidade ?? it.qtd ?? 0), 0);
           const resumoItens = itens.length
             ? `${itens.length} item(ns) · ${unidades} un.`
             : (p.qtd_itens ?? p.quantidade_itens ?? "-");
-          const total = valorPedido(p);
           const st = normalizarStatus(p.status);
           const badgeClass =
             st === "cancelado"
@@ -295,10 +352,9 @@
           return `
             <tr>
               <td><b>#${Dusono.escapeHtml(numero)}</b></td>
-              <td>${Dusono.escapeHtml(dataHora)}</td>
-              <td>${Dusono.escapeHtml(parceiro)}</td>
+              <td>${Dusono.escapeHtml(formatarDataHora(p))}</td>
               <td>${Dusono.escapeHtml(resumoItens)}</td>
-              <td><b>${Dusono.escapeHtml(Dusono.formatMoney(total))}</b></td>
+              <td><b>${Dusono.escapeHtml(Dusono.formatMoney(valorPedido(p)))}</b></td>
               <td><span class="badge ${badgeClass}">${Dusono.escapeHtml(rotuloStatus(st))}</span></td>
               <td>
                 <button type="button" class="btn btn-outline" data-ver="${Dusono.escapeHtml(id)}">Detalhes</button>
@@ -307,9 +363,20 @@
           `;
         })
         .join("");
-    } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Erro ao renderizar pedidos: ${Dusono.escapeHtml(err.message)}</td></tr>`;
     }
+
+    modal.style.display = "flex";
+  }
+
+  function abrirModalLoja(chave) {
+    state.lojaSelecionadaChave = chave;
+    renderModalLoja(chave);
+  }
+
+  function fecharModalLoja() {
+    const modal = q('[data-role="modal-loja"]');
+    if (modal) modal.style.display = "none";
+    state.lojaSelecionadaChave = null;
   }
 
   function atualizarBlocoNfe(pedido) {
@@ -476,7 +543,7 @@
   async function carregarDados() {
     state.abortCtrl?.abort();
     state.abortCtrl = new AbortController();
-    const tbody = q('[data-role="tbody"]');
+    const grid = q('[data-role="cards-lojas"]');
 
     Dusono.setLoading(true, "Carregando pedidos");
     try {
@@ -495,11 +562,11 @@
           ? normalizarLista(parceirosRes.value)
           : [];
 
-      renderTabela();
+      renderCardsEWidgets();
     } catch (err) {
       if (err?.name === "AbortError") return;
-      if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Erro ao carregar pedidos: ${Dusono.escapeHtml(err.message)}</td></tr>`;
+      if (grid) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Erro ao carregar pedidos: ${Dusono.escapeHtml(err.message)}</div>`;
       }
     } finally {
       Dusono.setLoading(false);
@@ -509,21 +576,36 @@
   function mount({ container }) {
     unmount();
     state.container = container;
-    state.lojaFiltroChave = "";
+    state.lojaSelecionadaChave = null;
 
     bind(q('[data-action="atualizar"]'), "click", carregarDados);
     bind(q('[data-action="salvar-status"]'), "click", salvarStatus);
     bind(q('[data-action="confirmar-entrega"]'), "click", confirmarEntrega);
     bind(q('[data-action="copiar-nfe"]'), "click", copiarChaveNfe);
-    bind(q('[data-role="busca"]'), "input", renderTabela);
-    bind(q('[data-role="filtro-status"]'), "change", renderTabela);
+    bind(q('[data-role="busca"]'), "input", renderCardsEWidgets);
+    bind(q('[data-role="filtro-status"]'), "change", renderCardsEWidgets);
 
     bind(q('[data-role="cards-lojas"]'), "click", (ev) => {
-      const card = ev.target.closest("[data-loja-chave]");
-      if (!card) return;
-      const chave = card.dataset.lojaChave || "";
-      state.lojaFiltroChave = state.lojaFiltroChave === chave ? "" : chave;
-      renderTabela();
+      const btn = ev.target.closest("[data-abrir-loja]");
+      if (!btn) return;
+      abrirModalLoja(btn.dataset.abrirLoja);
+    });
+
+    const modalLoja = q('[data-role="modal-loja"]');
+    if (modalLoja) {
+      bind(modalLoja, "click", (ev) => {
+        if (ev.target === modalLoja) fecharModalLoja();
+      });
+    }
+    bind(q('[data-action="fechar-modal-loja"]'), "click", fecharModalLoja);
+
+    bind(q('[data-role="modal-loja-tbody"]'), "click", (ev) => {
+      const btn = ev.target.closest("[data-ver]");
+      if (!btn) return;
+      const pedido = state.items.find(
+        (p) => String(p.id ?? p.numero) === String(btn.dataset.ver)
+      );
+      if (pedido) abrirModal(pedido);
     });
 
     const modal = q('[data-role="modal"]');
@@ -535,15 +617,6 @@
 
     state.container.querySelectorAll('[data-action="fechar-modal"]').forEach((btn) => {
       bind(btn, "click", fecharModal);
-    });
-
-    bind(q('[data-role="tbody"]'), "click", (ev) => {
-      const btn = ev.target.closest("[data-ver]");
-      if (!btn) return;
-      const pedido = state.items.find(
-        (p) => String(p.id ?? p.numero) === String(btn.dataset.ver)
-      );
-      if (pedido) abrirModal(pedido);
     });
 
     carregarDados();
@@ -558,6 +631,7 @@
     state.cleanups = [];
     state.container = null;
     state.pedidoAtual = null;
+    state.lojaSelecionadaChave = null;
   }
 
   window.DusonoViews = window.DusonoViews || {};

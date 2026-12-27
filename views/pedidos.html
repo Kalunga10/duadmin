@@ -1,14 +1,15 @@
 <section class="card module-card" data-module="pedidos">
   <div class="module-header">
     <div>
-      <h2 class="module-title">Pedidos</h2>
-      <p class="module-subtitle">Conferência, atualização de status, NF-e e detalhes dos pedidos</p>
+      <h2 class="module-title">Administração — Pedidos</h2>
+      <p class="module-subtitle">Acompanhe em cards os pedidos por loja e clique para inspecionar a lista.</p>
     </div>
     <div class="btn-row">
       <button type="button" class="btn btn-outline" data-action="atualizar">Atualizar</button>
     </div>
   </div>
 
+  <!-- Filtros e KPIs -->
   <div class="toolbar">
     <input
       type="search"
@@ -32,35 +33,67 @@
     <span class="badge" data-role="contador">0 pedidos</span>
   </div>
 
-  <!-- Resumo em cards por loja -->
-  <div
-    data-role="cards-lojas"
-    style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; margin-bottom:16px;"
-  ></div>
-
-  <div class="table-wrap">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Pedido</th>
-          <th>Data/Hora</th>
-          <th>Parceiro</th>
-          <th>Itens / Un.</th>
-          <th>Total Congelado</th>
-          <th>Status</th>
-          <th>Ações</th>
-        </tr>
-      </thead>
-      <tbody data-role="tbody">
-        <tr><td colspan="7" class="empty-state">Carregando pedidos...</td></tr>
-      </tbody>
-    </table>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:18px;">
+    <div style="padding:14px 16px; border-radius:10px; border:1px solid #DBEAFE; background:#EFF6FF;">
+      <div style="font-size:11px; font-weight:700; letter-spacing:.04em; color:#475569;">TOTAL EM PEDIDOS</div>
+      <div style="font-size:22px; font-weight:800; color:#1D4ED8; margin-top:4px;" data-role="kpi-total">R$ 0,00</div>
+    </div>
+    <div style="padding:14px 16px; border-radius:10px; border:1px solid #DCFCE7; background:#F0FDF4;">
+      <div style="font-size:11px; font-weight:700; letter-spacing:.04em; color:#475569;">LOJAS COM PEDIDOS</div>
+      <div style="font-size:22px; font-weight:800; color:#15803D; margin-top:4px;" data-role="kpi-lojas">0 loja(s)</div>
+    </div>
+    <div style="padding:14px 16px; border-radius:10px; border:1px solid #FEF3C7; background:#FFFBEB;">
+      <div style="font-size:11px; font-weight:700; letter-spacing:.04em; color:#475569;">EM ROTA / PENDENTES</div>
+      <div style="font-size:22px; font-weight:800; color:#92400E; margin-top:4px;" data-role="kpi-rota">0 pedido(s)</div>
+    </div>
   </div>
 
-  <!-- Modal de detalhes, NF-e e alteração de status -->
+  <!-- Cards por loja (estilo Vendas Diárias) -->
+  <div
+    data-role="cards-lojas"
+    style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:14px;"
+  >
+    <div class="empty-state" style="grid-column:1/-1;">Carregando lojas e pedidos...</div>
+  </div>
+
+  <!-- Modal 1: Lista de pedidos da loja selecionada -->
+  <div
+    data-role="modal-loja"
+    style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.48); align-items:center; justify-content:center; padding:16px; z-index:48;"
+  >
+    <div class="card" style="width:100%; max-width:920px; padding:20px; max-height:90vh; overflow:auto;">
+      <div class="module-header" style="margin-bottom:12px;">
+        <div>
+          <h3 class="module-title" data-role="modal-loja-titulo">Pedidos da loja</h3>
+          <p class="module-subtitle" data-role="modal-loja-subtitulo"></p>
+        </div>
+        <button type="button" class="btn btn-outline" data-action="fechar-modal-loja">✕</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Pedido</th>
+              <th>Data/Hora</th>
+              <th>Itens / Un.</th>
+              <th>Total Congelado</th>
+              <th>Status</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody data-role="modal-loja-tbody">
+            <tr><td colspan="6" class="empty-state">Nenhum pedido encontrado.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Detalhes do pedido, NF-e e alteração de status -->
   <div
     data-role="modal"
-    style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); align-items:center; justify-content:center; padding:16px; z-index:50;"
+    style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.55); align-items:center; justify-content:center; padding:16px; z-index:55;"
   >
     <div class="card" style="width:100%; max-width:740px; padding:20px; max-height:90vh; overflow:auto;">
       <div class="module-header" style="margin-bottom:12px;">
