@@ -1,0 +1,83 @@
+<section class="card module-card" data-module="parceiros">
+  <div class="module-header">
+    <div>
+      <h2 class="module-title">Parceiros</h2>
+      <p class="module-subtitle">Cadastro, busca e status dos parceiros comerciais</p>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" data-action="novo-parceiro">+ Novo parceiro</button>
+      <button type="button" class="btn btn-outline" data-action="atualizar">Atualizar</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <input type="search" class="input" data-role="busca" placeholder="Buscar por nome, CNPJ ou cidade..." style="min-width:260px;" />
+    <select class="select" data-role="filtro-status">
+      <option value="">Todos os status</option>
+      <option value="ativo">Ativo</option>
+      <option value="inativo">Inativo</option>
+    </select>
+    <span class="badge" data-role="contador">0 parceiros</span>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nome / Razão Social</th>
+          <th>CNPJ / Doc</th>
+          <th>Cidade / UF</th>
+          <th>Contato</th>
+          <th>Status</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody data-role="tbody">
+        <tr><td colspan="7" class="empty-state">Carregando parceiros...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Modal simples de cadastro/edição -->
+  <div data-role="modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); align-items:center; justify-content:center; padding:16px; z-index:50;">
+    <div class="card" style="width:100%; max-width:520px; padding:20px;">
+      <div class="module-header" style="margin-bottom:12px;">
+        <h3 class="module-title" data-role="modal-titulo">Novo parceiro</h3>
+        <button type="button" class="btn btn-outline" data-action="fechar-modal">✕</button>
+      </div>
+      <form data-role="form" style="display:grid; gap:10px;">
+        <input type="hidden" name="id" />
+        <label style="font-size:12px; font-weight:600;">Nome / Razão Social
+          <input type="text" class="input" name="nome" required style="width:100%; margin-top:4px;" />
+        </label>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <label style="font-size:12px; font-weight:600;">CNPJ / Documento
+            <input type="text" class="input" name="documento" style="width:100%; margin-top:4px;" />
+          </label>
+          <label style="font-size:12px; font-weight:600;">Status
+            <select class="select" name="status" style="width:100%; margin-top:4px;">
+              <option value="ativo">Ativo</option>
+              <option value="inativo">Inativo</option>
+            </select>
+          </label>
+        </div>
+        <div style="display:grid; grid-template-columns:2fr 1fr; gap:10px;">
+          <label style="font-size:12px; font-weight:600;">Cidade
+            <input type="text" class="input" name="cidade" style="width:100%; margin-top:4px;" />
+          </label>
+          <label style="font-size:12px; font-weight:600;">UF
+            <input type="text" class="input" name="uf" maxlength="2" style="width:100%; margin-top:4px;" />
+          </label>
+        </div>
+        <label style="font-size:12px; font-weight:600;">Telefone / E-mail
+          <input type="text" class="input" name="contato" style="width:100%; margin-top:4px;" />
+        </label>
+        <div class="btn-row" style="justify-content:flex-end; margin-top:8px;">
+          <button type="button" class="btn btn-outline" data-action="fechar-modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>

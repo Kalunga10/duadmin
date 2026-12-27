@@ -20,7 +20,7 @@
       --success: #16A34A;
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -486,6 +486,7 @@
       localStorage.setItem(KEY_STORAGE, cleanKey);
       localStorage.setItem(URL_STORAGE, cleanUrl);
       localStorage.setItem("dusono_api_url", cleanUrl);
+      localStorage.setItem("dusono_api_base", getBaseUrl(cleanUrl));
     }
 
     function updateKeyStatus() {
@@ -578,12 +579,15 @@
             body.papel || (body.usuario && body.usuario.papel) || "gerente"
           ).trim().toLowerCase();
 
+          const baseUrl = getBaseUrl(state.apiUrl);
+          localStorage.setItem("dusono_api_base", baseUrl);
+
           const sessionData = {
             username: usuario,
             token: body.token || "",
             api_key: state.apiKey,
             api_url: state.apiUrl,
-            base_url: getBaseUrl(state.apiUrl),
+            base_url: baseUrl,
             perfil: PERFIL_APP,
             papel,
             parceiro: null,

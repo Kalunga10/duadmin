@@ -1,0 +1,57 @@
+<section class="card module-card" data-module="vendas">
+  <div class="module-header">
+    <div>
+      <h2 class="module-title">Vendas diárias</h2>
+      <p class="module-subtitle">Acompanhamento de pedidos e faturamento por período</p>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-outline" data-action="atualizar">Atualizar</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <label style="font-size:12px; font-weight:600; color:var(--text-muted);">
+      Data inicial
+      <input type="date" class="input" data-role="data-inicio" />
+    </label>
+    <label style="font-size:12px; font-weight:600; color:var(--text-muted);">
+      Data final
+      <input type="date" class="input" data-role="data-fim" />
+    </label>
+    <input type="search" class="input" data-role="busca" placeholder="Filtrar por parceiro ou pedido..." style="min-width:220px;" />
+    <button type="button" class="btn btn-primary" data-action="filtrar">Filtrar</button>
+  </div>
+
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:16px;">
+    <div class="card" style="padding:14px 16px; box-shadow:none; background:#F8FAFC;">
+      <div style="font-size:12px; color:var(--text-muted);">Total de vendas</div>
+      <div style="font-size:20px; font-weight:700; color:var(--primary);" data-role="kpi-total">R$ 0,00</div>
+    </div>
+    <div class="card" style="padding:14px 16px; box-shadow:none; background:#F8FAFC;">
+      <div style="font-size:12px; color:var(--text-muted);">Quantidade de pedidos</div>
+      <div style="font-size:20px; font-weight:700;" data-role="kpi-qtd">0</div>
+    </div>
+    <div class="card" style="padding:14px 16px; box-shadow:none; background:#F8FAFC;">
+      <div style="font-size:12px; color:var(--text-muted);">Ticket médio</div>
+      <div style="font-size:20px; font-weight:700;" data-role="kpi-ticket">R$ 0,00</div>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Pedido</th>
+          <th>Parceiro</th>
+          <th>Itens</th>
+          <th>Status</th>
+          <th>Valor Total</th>
+        </tr>
+      </thead>
+      <tbody data-role="tbody">
+        <tr><td colspan="6" class="empty-state">Carregando vendas...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
