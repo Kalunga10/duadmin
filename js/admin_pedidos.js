@@ -61,7 +61,7 @@
       .trim()
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
-      .replace(/\s+/g, "_");
+      .replace(/[\s-]+/g, "_");
     if (raw === "criados" || raw === "pendente") return "criado";
     return raw;
   }
@@ -191,7 +191,8 @@
 
   function pedidosFiltradosBase() {
     const termo = (q('[data-role="busca"]')?.value || "").trim().toLowerCase();
-    const statusFiltro = normalizarStatus(q('[data-role="filtro-status"]')?.value || "");
+    const rawFiltro = String(q('[data-role="filtro-status"]')?.value || "").trim();
+    const statusFiltro = rawFiltro ? normalizarStatus(rawFiltro) : "";
 
     return state.items.filter((p) => {
       const st = normalizarStatus(p.status);
@@ -211,6 +212,7 @@
         normalizarChaveNfe(p.chave_nf),
         codigos,
         st,
+        p.status,
       ]
         .filter(Boolean)
         .join(" ")
@@ -428,7 +430,6 @@
     const selStatus = q('[data-role="modal-status"]');
     const inputNfe = q('[data-role="modal-nfe-input"]');
     const inputObs = q('[data-role="modal-obs-input"]');
-    const btnEntrega = q('[data-action="confirmar-entrega"]');
     if (!modal || !pedido) return;
 
     state.pedidoAtual = pedido;
@@ -491,10 +492,6 @@
       inputObs.value = obs;
     }
     atualizarCampoNfeStatus();
-
-    if (btnEntrega) {
-      btnEntrega.style.display = st === "em_rota" ? "inline-flex" : "none";
-    }
 
     modal.style.display = "flex";
   }
@@ -790,45 +787,6 @@
     });
   }
 
-  async function confirmarEntrega() {
-    const pedido = state.pedidoAtual;
-    if (!pedido) return;
-
-    const id = pedido.id ?? pedido.numero;
-    if (!id) return;
-
-    if (!confirm(`Confirma o recebimento do pedido ${pedido.numero || id}?`)) {
-      return;
-    }
-
-    const chaveLojaAberta = state.lojaSelecionadaChave;
-
-    Dusono.setLoading(true, "Confirmando entrega");
-    try {
-      const resp = await Dusono.apiFetch(`${ENDPOINT}/${encodeURIComponent(id)}/confirmar-entrega/`, {
-        method: "POST",
-        body: {},
-      });
-      const filtro = q('[data-role="filtro-status"]');
-      if (filtro && filtro.value && normalizarStatus(filtro.value) !== "entregue") {
-        filtro.value = "";
-      }
-      aplicarAtualizacaoLocal(id, {
-        _snapshot: pedido,
-        ...(resp && typeof resp === "object" ? resp : { status: "entregue" }),
-      });
-      fecharModal();
-      await carregarDados();
-      if (chaveLojaAberta) {
-        abrirModalLoja(chaveLojaAberta);
-      }
-    } catch (err) {
-      alert(`Falha ao confirmar entrega: ${err.message}`);
-    } finally {
-      Dusono.setLoading(false);
-    }
-  }
-
   async function salvarStatus() {
     const pedido = state.pedidoAtual;
     const selStatus = q('[data-role="modal-status"]');
@@ -960,7 +918,6 @@
     bind(q('[data-action="atualizar"]'), "click", carregarDados);
     bind(q('[data-action="salvar-status"]'), "click", salvarStatus);
     bind(q('[data-action="imprimir-pedido"]'), "click", imprimirPedido);
-    bind(q('[data-action="confirmar-entrega"]'), "click", confirmarEntrega);
     bind(q('[data-action="copiar-nfe"]'), "click", copiarChaveNfe);
     bind(q('[data-role="busca"]'), "input", renderCardsEWidgets);
     bind(q('[data-role="filtro-status"]'), "change", renderCardsEWidgets);
