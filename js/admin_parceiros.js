@@ -11,6 +11,10 @@
 
   const q = (sel) => state.container?.querySelector(sel);
 
+  function listaContainer() {
+    return q('[data-role="cards-parceiros"]') || q('[data-role="tbody"]');
+  }
+
   function isGerente() {
     const s = Dusono.getSession?.() || {};
     const papel = s.papel || s.usuario?.papel || s.perfil || "";
@@ -58,11 +62,21 @@
     box.style.display = "block";
   }
 
-  function renderTabela() {
-    const tbody = q('[data-role="tbody"]');
+  function renderListaVazia(msg) {
+    const target = listaContainer();
+    if (!target) return;
+    if (target.matches('[data-role="cards-parceiros"]')) {
+      target.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">${Dusono.escapeHtml(msg)}</div>`;
+    } else {
+      const cols = q("thead th")?.length || 8;
+      target.innerHTML = `<tr><td colspan="${cols}" class="empty-state">${Dusono.escapeHtml(msg)}</td></tr>`;
+    }
+  }
+
+  function renderCards() {
+    const target = listaContainer();
     const contador = q('[data-role="contador"]');
-    const headerCount = q("thead th")?.length || 8;
-    if (!tbody) return;
+    if (!target) return;
 
     const gerente = isGerente();
     const termo = (q('[data-role="busca"]')?.value || "").trim().toLowerCase();
@@ -101,26 +115,29 @@
     }
 
     if (!filtrados.length) {
-      tbody.innerHTML = `<tr><td colspan="${headerCount}" class="empty-state">Nenhum parceiro encontrado.</td></tr>`;
+      renderListaVazia("Nenhum parceiro encontrado.");
       return;
     }
 
-    const temColunaCredito = headerCount >= 8;
-
-    tbody.innerHTML = filtrados.map((p) => {
+    const htmlCards = filtrados.map((p) => {
       const id = p.id ?? "";
       const titulo = p.nome_fantasia || p.razao_social || p.nome || "-";
-      const subtitulo =
+      const razao =
         p.nome_fantasia && p.razao_social && p.nome_fantasia !== p.razao_social
-          ? `<div style="font-size:11px; color:var(--text-muted);">${Dusono.escapeHtml(p.razao_social)}</div>`
+          ? p.razao_social
           : "";
       const doc = [p.cnpj || p.documento, p.login].filter(Boolean).join(" · ") || "-";
       const local = [p.cidade, p.estado || p.uf].filter(Boolean).join("/") || "-";
       const contato = p.whatsapp || p.telefone || p.email || p.contato || "-";
       const ativo = isAtivo(p);
-      const colCredito = temColunaCredito
-        ? `<td><b>${Dusono.escapeHtml(Dusono.formatMoney(p.credito_disponivel ?? 0))}</b> <span style="color:var(--text-muted);">/ ${Dusono.escapeHtml(Dusono.formatMoney(p.limite_credito ?? 0))}</span></td>`
-        : "";
+
+      const borda = ativo ? "#86EFAC" : "#FCA5A5";
+      const fundo = ativo ? "#F0FDF4" : "#FEF2F2";
+      const badgeBg = ativo ? "#DCFCE7" : "#FEE2E2";
+      const badgeFg = ativo ? "#166534" : "#991B1B";
+
+      const disp = Dusono.formatMoney(p.credito_disponivel ?? 0);
+      const lim = Dusono.formatMoney(p.limite_credito ?? 0);
 
       const acoesGerente = gerente
         ? `
@@ -131,24 +148,67 @@
         : "";
 
       return `
-        <tr>
-          <td>${Dusono.escapeHtml(id)}</td>
-          <td><b>${Dusono.escapeHtml(titulo)}</b>${subtitulo}</td>
-          <td>${Dusono.escapeHtml(doc)}</td>
-          <td>${Dusono.escapeHtml(local)}</td>
-          <td>${Dusono.escapeHtml(contato)}</td>
-          ${colCredito}
-          <td><span class="badge ${ativo ? "badge-success" : "badge-danger"}">${ativo ? "Ativo" : "Inativo"}</span></td>
-          <td>
-            <div class="btn-row" style="flex-wrap:wrap; gap:6px;">
-              <button type="button" class="btn btn-outline" data-edit="${Dusono.escapeHtml(id)}">Editar</button>
-              <button type="button" class="btn btn-danger" data-toggle="${Dusono.escapeHtml(id)}">${ativo ? "Inativar" : "Ativar"}</button>
-              ${acoesGerente}
+        <div style="border:1.5px solid ${borda}; background:${fundo}; border-radius:12px; padding:16px; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+              <span style="font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px; background:${badgeBg}; color:${badgeFg};">
+                ${ativo ? "ATIVO" : "INATIVO"}
+              </span>
+              <span style="font-size:12px; font-weight:600; color:#64748B;">#${Dusono.escapeHtml(id)}</span>
             </div>
-          </td>
-        </tr>
+
+            <div style="font-size:16px; font-weight:700; color:#0F172A;">${Dusono.escapeHtml(titulo)}</div>
+            ${razao ? `<div style="font-size:12px; color:#475569; margin-top:2px;">${Dusono.escapeHtml(razao)}</div>` : ""}
+            <div style="font-size:12px; color:#64748B; margin-top:6px;">${Dusono.escapeHtml(doc)}</div>
+            <div style="font-size:12px; color:#64748B; margin-top:2px;">${Dusono.escapeHtml(local)} · ${Dusono.escapeHtml(contato)}</div>
+
+            <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(15,23,42,.08);">
+              <div style="font-size:11px; font-weight:600; color:#64748B;">Crédito disponível / limite</div>
+              <div style="font-size:17px; font-weight:800; color:#0F172A; margin-top:2px;">
+                ${Dusono.escapeHtml(disp)}
+                <span style="font-size:12px; font-weight:600; color:#64748B;">/ ${Dusono.escapeHtml(lim)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row" style="flex-wrap:wrap; gap:6px;">
+            <button type="button" class="btn btn-outline" data-edit="${Dusono.escapeHtml(id)}">Editar</button>
+            <button type="button" class="btn btn-danger" data-toggle="${Dusono.escapeHtml(id)}">${ativo ? "Inativar" : "Ativar"}</button>
+            ${acoesGerente}
+          </div>
+        </div>
       `;
     }).join("");
+
+    if (target.matches('[data-role="cards-parceiros"]')) {
+      target.innerHTML = htmlCards;
+    } else {
+      target.innerHTML = filtrados.map((p) => {
+        const id = p.id ?? "";
+        const titulo = p.nome_fantasia || p.razao_social || p.nome || "-";
+        const doc = [p.cnpj || p.documento, p.login].filter(Boolean).join(" · ") || "-";
+        const local = [p.cidade, p.estado || p.uf].filter(Boolean).join("/") || "-";
+        const contato = p.whatsapp || p.telefone || p.email || p.contato || "-";
+        const ativo = isAtivo(p);
+        return `
+          <tr>
+            <td>${Dusono.escapeHtml(id)}</td>
+            <td><b>${Dusono.escapeHtml(titulo)}</b></td>
+            <td>${Dusono.escapeHtml(doc)}</td>
+            <td>${Dusono.escapeHtml(local)}</td>
+            <td>${Dusono.escapeHtml(contato)}</td>
+            <td><b>${Dusono.escapeHtml(Dusono.formatMoney(p.credito_disponivel ?? 0))}</b> / ${Dusono.escapeHtml(Dusono.formatMoney(p.limite_credito ?? 0))}</td>
+            <td><span class="badge ${ativo ? "badge-success" : "badge-danger"}">${ativo ? "Ativo" : "Inativo"}</span></td>
+            <td>
+              <div class="btn-row" style="gap:6px;">
+                <button type="button" class="btn btn-outline" data-edit="${Dusono.escapeHtml(id)}">Editar</button>
+                <button type="button" class="btn btn-danger" data-toggle="${Dusono.escapeHtml(id)}">${ativo ? "Inativar" : "Ativar"}</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
   }
 
   function renderKeysTabela() {
@@ -362,19 +422,15 @@
   async function carregarDados() {
     state.abortCtrl?.abort();
     state.abortCtrl = new AbortController();
-    const tbody = q('[data-role="tbody"]');
-    const headerCount = q("thead th")?.length || 8;
 
     Dusono.setLoading(true, "Carregando parceiros");
     try {
       const data = await Dusono.apiFetch(ENDPOINT, { signal: state.abortCtrl.signal });
       state.items = normalizarLista(data);
-      renderTabela();
+      renderCards();
     } catch (err) {
       if (err.name === "AbortError") return;
-      if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="${headerCount}" class="empty-state">Erro ao carregar parceiros: ${Dusono.escapeHtml(err.message)}</td></tr>`;
-      }
+      renderListaVazia(`Erro ao carregar parceiros: ${err.message}`);
     } finally {
       Dusono.setLoading(false);
     }
@@ -471,8 +527,8 @@
 
     bind(q('[data-action="novo-parceiro"]'), "click", () => abrirModal(null));
     bind(q('[data-action="atualizar"]'), "click", carregarDados);
-    bind(q('[data-role="busca"]'), "input", renderTabela);
-    bind(q('[data-role="filtro-status"]'), "change", renderTabela);
+    bind(q('[data-role="busca"]'), "input", renderCards);
+    bind(q('[data-role="filtro-status"]'), "change", renderCards);
     bind(q('[data-role="form"]'), "submit", salvarForm);
     bind(q('[data-role="form-senha"]'), "submit", salvarSenhaForm);
     bind(q('[data-action="gerar-key"]'), "click", gerarKeyParceiro);
@@ -498,7 +554,7 @@
       bind(btn, "click", fecharModalKeys);
     });
 
-    bind(q('[data-role="tbody"]'), "click", (ev) => {
+    bind(listaContainer(), "click", (ev) => {
       const btnEdit = ev.target.closest("[data-edit]");
       if (btnEdit) {
         const parceiro = state.items.find((p) => String(p.id) === String(btnEdit.dataset.edit));

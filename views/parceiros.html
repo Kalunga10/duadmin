@@ -20,24 +20,12 @@
     <span class="badge" data-role="contador">0 parceiros</span>
   </div>
 
-  <div class="table-wrap">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Parceiro (Fantasia / Razão)</th>
-          <th>CNPJ / Login</th>
-          <th>Cidade / UF</th>
-          <th>Contato</th>
-          <th>Crédito (Disp. / Lim.)</th>
-          <th>Status</th>
-          <th>Ações</th>
-        </tr>
-      </thead>
-      <tbody data-role="tbody">
-        <tr><td colspan="8" class="empty-state">Carregando parceiros...</td></tr>
-      </tbody>
-    </table>
+  <!-- Grid de cards dos parceiros (mesmo estilo de Pedidos) -->
+  <div
+    data-role="cards-parceiros"
+    style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:14px;"
+  >
+    <div class="empty-state" style="grid-column:1/-1;">Carregando parceiros...</div>
   </div>
 
   <!-- Modal de cadastro/edição alinhado ao backend -->
