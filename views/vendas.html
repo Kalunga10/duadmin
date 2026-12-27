@@ -1,57 +1,146 @@
 <section class="card module-card" data-module="vendas">
   <div class="module-header">
     <div>
-      <h2 class="module-title">Vendas diárias</h2>
-      <p class="module-subtitle">Acompanhamento de pedidos e faturamento por período</p>
+      <h2 class="module-title">Administração — Vendas Diárias</h2>
+      <p class="module-subtitle">Acompanhe em cards quem já atualizou e quem está pendente no dia selecionado.</p>
     </div>
     <div class="btn-row">
+      <button type="button" class="btn btn-outline" data-action="abrir-ranking" style="border-color:#F59E0B; background:#FEF3C7; color:#92400E; font-weight:600;">
+        🏆 Ranking de vendas
+      </button>
+      <button type="button" class="btn btn-primary" data-action="abrir-lancar">+ Informar venda</button>
       <button type="button" class="btn btn-outline" data-action="atualizar">Atualizar</button>
     </div>
   </div>
 
-  <div class="toolbar">
-    <label style="font-size:12px; font-weight:600; color:var(--text-muted);">
-      Data inicial
-      <input type="date" class="input" data-role="data-inicio" />
-    </label>
-    <label style="font-size:12px; font-weight:600; color:var(--text-muted);">
-      Data final
-      <input type="date" class="input" data-role="data-fim" />
-    </label>
-    <input type="search" class="input" data-role="busca" placeholder="Filtrar por parceiro ou pedido..." style="min-width:220px;" />
-    <button type="button" class="btn btn-primary" data-action="filtrar">Filtrar</button>
-  </div>
-
-  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:16px;">
-    <div class="card" style="padding:14px 16px; box-shadow:none; background:#F8FAFC;">
-      <div style="font-size:12px; color:var(--text-muted);">Total de vendas</div>
-      <div style="font-size:20px; font-weight:700; color:var(--primary);" data-role="kpi-total">R$ 0,00</div>
+  <!-- Navegação por dia -->
+  <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border:1px solid var(--border, #E2E8F0); border-radius:10px; background:#F8FAFC; margin-bottom:16px;">
+    <div class="btn-row" style="align-items:center; gap:8px;">
+      <span style="font-size:13px; font-weight:600; color:var(--text-muted, #475569);">Dia selecionado:</span>
+      <button type="button" class="btn btn-outline" data-action="dia-anterior" title="Dia anterior">‹</button>
+      <input type="date" class="input" data-role="data-selecionada" style="min-width:150px;" />
+      <button type="button" class="btn btn-outline" data-action="dia-seguinte" title="Dia seguinte">›</button>
+      <button type="button" class="btn btn-outline" data-action="dia-hoje">Hoje</button>
     </div>
-    <div class="card" style="padding:14px 16px; box-shadow:none; background:#F8FAFC;">
-      <div style="font-size:12px; color:var(--text-muted);">Quantidade de pedidos</div>
-      <div style="font-size:20px; font-weight:700;" data-role="kpi-qtd">0</div>
-    </div>
-    <div class="card" style="padding:14px 16px; box-shadow:none; background:#F8FAFC;">
-      <div style="font-size:12px; color:var(--text-muted);">Ticket médio</div>
-      <div style="font-size:20px; font-weight:700;" data-role="kpi-ticket">R$ 0,00</div>
+    <div style="font-size:12px; font-weight:600; color:#15803D;" data-role="status-atualizacao">
+      Atualizado • --/--/----
     </div>
   </div>
 
-  <div class="table-wrap">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Data</th>
-          <th>Pedido</th>
-          <th>Parceiro</th>
-          <th>Itens</th>
-          <th>Status</th>
-          <th>Valor Total</th>
-        </tr>
-      </thead>
-      <tbody data-role="tbody">
-        <tr><td colspan="6" class="empty-state">Carregando vendas...</td></tr>
-      </tbody>
-    </table>
+  <!-- 3 KPIs do dia -->
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:18px;">
+    <div style="padding:16px 18px; border-radius:10px; border:1px solid #DBEAFE; background:#EFF6FF;">
+      <div style="font-size:11px; font-weight:700; letter-spacing:.04em; color:#475569;">TOTAL NO DIA</div>
+      <div style="font-size:24px; font-weight:800; color:#1D4ED8; margin-top:4px;" data-role="kpi-total">R$ 0,00</div>
+    </div>
+    <div style="padding:16px 18px; border-radius:10px; border:1px solid #DCFCE7; background:#F0FDF4;">
+      <div style="font-size:11px; font-weight:700; letter-spacing:.04em; color:#475569;">ATUALIZADOS</div>
+      <div style="font-size:24px; font-weight:800; color:#15803D; margin-top:4px;" data-role="kpi-atualizados">0 loja(s)</div>
+    </div>
+    <div style="padding:16px 18px; border-radius:10px; border:1px solid #FEE2E2; background:#FEF2F2;">
+      <div style="font-size:11px; font-weight:700; letter-spacing:.04em; color:#475569;">SEM ATUALIZAÇÃO</div>
+      <div style="font-size:24px; font-weight:800; color:#DC2626; margin-top:4px;" data-role="kpi-pendentes">0 loja(s)</div>
+    </div>
+  </div>
+
+  <!-- Grelha de cards por loja/parceiro -->
+  <div data-role="cards-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px;">
+    <div class="empty-state" style="grid-column:1/-1;">Carregando lojas e vendas diárias...</div>
+  </div>
+
+  <!-- Modal: + Informar venda -->
+  <div data-role="modal-lancar" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.48); align-items:center; justify-content:center; padding:16px; z-index:60;">
+    <div class="card" style="width:100%; max-width:480px; padding:20px;">
+      <div class="module-header" style="margin-bottom:12px;">
+        <h3 class="module-title" data-role="lancar-titulo">Informar venda diária</h3>
+        <button type="button" class="btn btn-outline" data-action="fechar-lancar">✕</button>
+      </div>
+      <form data-role="form-lancar" style="display:grid; gap:12px;">
+        <label style="font-size:12px; font-weight:600;">Loja / Parceiro *
+          <select class="select" name="parceiro_id" required style="width:100%; margin-top:4px;"></select>
+        </label>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <label style="font-size:12px; font-weight:600;">Data (YYYY-MM-DD) *
+            <input type="date" class="input" name="data" required style="width:100%; margin-top:4px;" />
+          </label>
+          <label style="font-size:12px; font-weight:600;">Quantidade
+            <input type="number" min="0" step="1" class="input" name="quantidade" placeholder="1" style="width:100%; margin-top:4px;" />
+          </label>
+        </div>
+        <label style="font-size:12px; font-weight:600;">Valor total (R$) *
+          <input type="text" inputmode="decimal" class="input" name="valor" required placeholder="0,00" style="width:100%; margin-top:4px;" />
+        </label>
+        <label style="font-size:12px; font-weight:600;">Observação
+          <input type="text" class="input" name="observacao" placeholder="Opcional" style="width:100%; margin-top:4px;" />
+        </label>
+        <div class="btn-row" style="justify-content:flex-end; margin-top:6px;">
+          <button type="button" class="btn btn-outline" data-action="fechar-lancar">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar venda</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Ranking de Vendas -->
+  <div data-role="modal-ranking" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.52); align-items:center; justify-content:center; padding:16px; z-index:65;">
+    <div class="card" style="width:100%; max-width:860px; padding:22px; max-height:92vh; overflow:auto;">
+      <div class="module-header" style="margin-bottom:14px;">
+        <div>
+          <h3 class="module-title">🏆 Ranking de Vendas</h3>
+          <p class="module-subtitle" data-role="ranking-subtitulo">Classificação por período</p>
+        </div>
+        <button type="button" class="btn btn-outline" data-action="fechar-ranking">Fechar</button>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px; border:1px solid var(--border, #E2E8F0); border-radius:10px; background:#F8FAFC; margin-bottom:16px;">
+        <div class="btn-row" style="gap:8px;">
+          <button type="button" class="btn btn-primary" data-ranking-modo="mes">Por Mês</button>
+          <button type="button" class="btn btn-outline" data-ranking-modo="dia">Por Dia</button>
+        </div>
+        <div class="btn-row" style="gap:8px; align-items:center;">
+          <select class="select" data-role="ranking-mes">
+            <option value="1">Janeiro</option>
+            <option value="2">Fevereiro</option>
+            <option value="3">Março</option>
+            <option value="4">Abril</option>
+            <option value="5">Maio</option>
+            <option value="6">Junho</option>
+            <option value="7">Julho</option>
+            <option value="8">Agosto</option>
+            <option value="9">Setembro</option>
+            <option value="10">Outubro</option>
+            <option value="11">Novembro</option>
+            <option value="12">Dezembro</option>
+          </select>
+          <select class="select" data-role="ranking-ano">
+            <option value="2025">2025</option>
+            <option value="2026">2026</option>
+            <option value="2027">2027</option>
+          </select>
+          <button type="button" class="btn btn-outline" data-action="atualizar-ranking">Atualizar</button>
+        </div>
+      </div>
+
+      <!-- Pódio (1.º ao centro, 2.º à esquerda, 3.º à direita) -->
+      <div data-role="ranking-podio" style="display:grid; grid-template-columns:repeat(3, minmax(180px, 1fr)); gap:12px; align-items:end; margin-bottom:18px;"></div>
+
+      <!-- Demais posições -->
+      <h4 style="font-size:14px; font-weight:700; color:#1E3A8A; margin:0 0 8px;">Demais posições</h4>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Posição</th>
+              <th>Loja / Parceiro</th>
+              <th>Qtd. vendas</th>
+              <th>Total vendido</th>
+            </tr>
+          </thead>
+          <tbody data-role="ranking-tbody">
+            <tr><td colspan="4" class="empty-state">Sem registos adicionais.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </section>
