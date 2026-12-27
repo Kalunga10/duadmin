@@ -442,8 +442,10 @@
     const RESET_PASSWORD_URL = "https://seu-sistema.com.br/resetar-senha";
     const ADMIN_PAGE_URL = "admin.html";
 
+    const SESSION_KEY = "dusono_session";
     const KEY_STORAGE = "dusono_api_key_fabrica";
     const URL_STORAGE = "dusono_api_url_fabrica";
+    const ALLOWED_ROLES = new Set(["gerente", "conferente"]);
 
     const state = {
       apiKey: "",
@@ -576,15 +578,22 @@
 
         if (resp.ok) {
           const papel = String(
-            body.papel || (body.usuario && body.usuario.papel) || "gerente"
+            body.papel || (body.usuario && body.usuario.papel) || ""
           ).trim().toLowerCase();
+          const token = String(body.token || body.access_token || "").trim();
+
+          if (!token || !ALLOWED_ROLES.has(papel)) {
+            setFeedback("Acesso permitido apenas para gerente ou conferente.");
+            return;
+          }
 
           const baseUrl = getBaseUrl(state.apiUrl);
           localStorage.setItem("dusono_api_base", baseUrl);
+          localStorage.removeItem(SESSION_KEY);
 
           const sessionData = {
             username: usuario,
-            token: body.token || "",
+            token,
             api_key: state.apiKey,
             api_url: state.apiUrl,
             base_url: baseUrl,
@@ -594,14 +603,14 @@
             cliente: body.cliente || "",
             usuario_fabrica: body.usuario || null,
           };
-          localStorage.setItem("dusono_session", JSON.stringify(sessionData));
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionData));
 
           setFeedback(body.message || "Login realizado com sucesso!", true);
           document.getElementById("inputPass").value = "";
 
           setTimeout(() => {
-            window.location.href = ADMIN_PAGE_URL;
-          }, 400);
+            window.location.replace(ADMIN_PAGE_URL);
+          }, 200);
         } else {
           const msg = body.message || body.detail || "Credenciais inválidas.";
           setFeedback(`[${resp.status}] ${msg}`);
