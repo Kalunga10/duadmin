@@ -88,14 +88,22 @@
     return text.length > 300 ? `${text.slice(0, 300)}...` : text;
   }
 
-  async function apiFetch(path, { method = "GET", body, headers, signal, timeoutMs = 15000 } = {}) {
+  async function apiFetch(path, { method = "GET", body, headers, signal, timeoutMs = 45000 } = {}) {
     const ctrl = new AbortController();
-    const onAbort = () => ctrl.abort();
+    let timedOut = false;
+
+    const onAbort = () =>
+      ctrl.abort(signal?.reason ?? new DOMException("Cancelado", "AbortError"));
+
     if (signal) {
       if (signal.aborted) throw new DOMException("Aborted", "AbortError");
       signal.addEventListener("abort", onAbort, { once: true });
     }
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      ctrl.abort(new DOMException(`Tempo limite esgotado (${timeoutMs}ms)`, "TimeoutError"));
+    }, timeoutMs);
 
     try {
       const resp = await fetch(apiUrl(path), {
@@ -132,6 +140,11 @@
       } catch (_) {
         return text;
       }
+    } catch (err) {
+      if (timedOut) {
+        throw new Error(`Tempo limite esgotado ao comunicar com a API (${Math.round(timeoutMs / 1000)}s).`);
+      }
+      throw err;
     } finally {
       clearTimeout(timer);
       if (signal) signal.removeEventListener("abort", onAbort);

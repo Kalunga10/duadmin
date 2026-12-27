@@ -17,9 +17,18 @@
 
   function normalizarLista(data) {
     if (Array.isArray(data)) return data;
-    if (Array.isArray(data?.items)) return data.items;
-    if (Array.isArray(data?.parceiros)) return data.parceiros;
+    for (const k of ["resultados", "items", "parceiros", "results", "data"]) {
+      if (Array.isArray(data?.[k])) return data[k];
+    }
     return [];
+  }
+
+  function isAtivo(p) {
+    if (typeof p?.ativo === "boolean") return p.ativo;
+    if (p?.status !== undefined && p?.status !== null) {
+      return String(p.status).toLowerCase() === "ativo";
+    }
+    return true;
   }
 
   function renderTabela() {
@@ -31,10 +40,25 @@
     const statusFiltro = (q('[data-role="filtro-status"]')?.value || "").trim().toLowerCase();
 
     const filtrados = state.items.filter((p) => {
-      const status = String(p.status || "ativo").toLowerCase();
-      if (statusFiltro && status !== statusFiltro) return false;
+      const ativo = isAtivo(p);
+      if (statusFiltro === "ativo" && !ativo) return false;
+      if (statusFiltro === "inativo" && ativo) return false;
       if (!termo) return true;
-      const blob = [p.id, p.nome, p.razao_social, p.documento, p.cnpj, p.cidade, p.uf, p.contato]
+      const blob = [
+        p.id,
+        p.nome,
+        p.nome_fantasia,
+        p.razao_social,
+        p.documento,
+        p.cnpj,
+        p.cidade,
+        p.estado,
+        p.uf,
+        p.contato,
+        p.telefone,
+        p.whatsapp,
+        p.email,
+      ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -52,11 +76,11 @@
 
     tbody.innerHTML = filtrados.map((p) => {
       const id = p.id ?? "";
-      const nome = p.nome || p.razao_social || "-";
-      const doc = p.documento || p.cnpj || "-";
-      const local = [p.cidade, p.uf].filter(Boolean).join("/") || "-";
-      const contato = p.contato || p.telefone || p.email || "-";
-      const ativo = String(p.status || "ativo").toLowerCase() === "ativo";
+      const nome = p.razao_social || p.nome_fantasia || p.nome || "-";
+      const doc = p.cnpj || p.documento || "-";
+      const local = [p.cidade, p.estado || p.uf].filter(Boolean).join("/") || "-";
+      const contato = p.telefone || p.whatsapp || p.email || p.contato || "-";
+      const ativo = isAtivo(p);
       return `
         <tr>
           <td>${Dusono.escapeHtml(id)}</td>
@@ -84,12 +108,12 @@
 
     form.reset();
     form.elements.id.value = parceiro?.id ?? "";
-    form.elements.nome.value = parceiro?.nome || parceiro?.razao_social || "";
-    form.elements.documento.value = parceiro?.documento || parceiro?.cnpj || "";
-    form.elements.status.value = String(parceiro?.status || "ativo").toLowerCase();
+    form.elements.nome.value = parceiro?.razao_social || parceiro?.nome_fantasia || parceiro?.nome || "";
+    form.elements.documento.value = parceiro?.cnpj || parceiro?.documento || "";
+    form.elements.status.value = parceiro ? (isAtivo(parceiro) ? "ativo" : "inativo") : "ativo";
     form.elements.cidade.value = parceiro?.cidade || "";
-    form.elements.uf.value = parceiro?.uf || "";
-    form.elements.contato.value = parceiro?.contato || parceiro?.telefone || parceiro?.email || "";
+    form.elements.uf.value = parceiro?.estado || parceiro?.uf || "";
+    form.elements.contato.value = parceiro?.telefone || parceiro?.whatsapp || parceiro?.email || parceiro?.contato || "";
 
     if (titulo) titulo.textContent = parceiro ? `Editar parceiro #${parceiro.id}` : "Novo parceiro";
     modal.style.display = "flex";
@@ -124,21 +148,41 @@
     ev.preventDefault();
     const form = ev.currentTarget;
     const id = form.elements.id.value.trim();
+    const status = form.elements.status.value;
+    const ativo = status === "ativo";
+    const uf = form.elements.uf.value.trim().toUpperCase();
+    const nome = form.elements.nome.value.trim();
+    const doc = form.elements.documento.value.trim();
+    const contato = form.elements.contato.value.trim();
+
     const payload = {
-      nome: form.elements.nome.value.trim(),
-      documento: form.elements.documento.value.trim(),
-      status: form.elements.status.value,
+      razao_social: nome,
+      nome,
+      cnpj: doc,
+      documento: doc,
+      ativo,
+      status,
       cidade: form.elements.cidade.value.trim(),
-      uf: form.elements.uf.value.trim().toUpperCase(),
-      contato: form.elements.contato.value.trim(),
+      estado: uf,
+      uf,
+      telefone: contato,
+      contato,
     };
 
     Dusono.setLoading(true, "Salvando parceiro");
     try {
       if (id) {
-        await Dusono.apiFetch(`${ENDPOINT}/${encodeURIComponent(id)}`, { method: "PUT", body: payload });
+        await Dusono.apiFetch(`${ENDPOINT}/${encodeURIComponent(id)}/`, {
+          method: "PUT",
+          body: payload,
+          timeoutMs: 45000,
+        });
       } else {
-        await Dusono.apiFetch(ENDPOINT, { method: "POST", body: payload });
+        await Dusono.apiFetch(ENDPOINT, {
+          method: "POST",
+          body: payload,
+          timeoutMs: 45000,
+        });
       }
       fecharModal();
       await carregarDados();
@@ -152,13 +196,14 @@
   async function alternarStatus(id) {
     const atual = state.items.find((p) => String(p.id) === String(id));
     if (!atual) return;
-    const novoStatus = String(atual.status || "ativo").toLowerCase() === "ativo" ? "inativo" : "ativo";
+    const novoAtivo = !isAtivo(atual);
 
     Dusono.setLoading(true, "Atualizando status");
     try {
-      await Dusono.apiFetch(`${ENDPOINT}/${encodeURIComponent(id)}`, {
+      await Dusono.apiFetch(`${ENDPOINT}/${encodeURIComponent(id)}/`, {
         method: "PATCH",
-        body: { status: novoStatus },
+        body: { ativo: novoAtivo, status: novoAtivo ? "ativo" : "inativo" },
+        timeoutMs: 45000,
       });
       await carregarDados();
     } catch (err) {
