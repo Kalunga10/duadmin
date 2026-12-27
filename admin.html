@@ -17,6 +17,13 @@
       backdrop-filter: blur(8px);
     }
 
+    .nav-drawer {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      gap: 6px;
+    }
+
     .nav-links {
       display: flex;
       align-items: center;
@@ -29,32 +36,7 @@
       align-items: center;
       gap: 6px;
       margin-left: auto;
-    }
-
-    .btn-menu-toggle {
-      display: none;
-      align-items: center;
-      gap: 8px;
-      background: var(--primary, #1B2380);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .nav-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.45);
-      z-index: 55;
-    }
-
-    .nav-backdrop.open {
-      display: block;
+      flex-wrap: wrap;
     }
 
     .alert-drawer { display: none; padding: 16px 20px; border-left: 5px solid var(--primary); }
@@ -96,52 +78,49 @@
       display: block;
     }
 
+    /* Rodapé fixo (desktop e mobile) */
+    .app-shell {
+      padding-bottom: 84px;
+    }
+
+    .footer-card {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 35;
+      margin: 0;
+      border-radius: 0;
+      border-left: 0;
+      border-right: 0;
+      border-bottom: 0;
+      background: var(--white, #FFFFFF);
+      box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
+    }
+
     @media (max-width: 900px) {
       .menubar {
-        justify-content: space-between;
         padding: 10px 12px;
       }
 
-      .btn-menu-toggle {
-        display: inline-flex;
-      }
-
       .nav-drawer {
-        position: fixed;
-        top: 0;
-        left: 0;
-        bottom: 0;
-        width: min(300px, 84vw);
-        background: #fff;
-        border-right: 1px solid var(--border-light, #E2E8F0);
-        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
-        z-index: 60;
-        padding: 18px 14px;
-        display: flex;
         flex-direction: column;
-        gap: 14px;
-        transform: translateX(-105%);
-        transition: transform 0.2s ease;
-        overflow-y: auto;
-      }
-
-      .nav-drawer.open {
-        transform: translateX(0);
+        align-items: stretch;
+        gap: 8px;
       }
 
       .nav-links,
       .nav-actions {
-        flex-direction: column;
-        align-items: stretch;
         margin-left: 0;
         gap: 6px;
       }
 
       .nav-drawer button {
-        justify-content: flex-start;
-        width: 100%;
-        padding: 11px 14px;
-        text-align: left;
+        flex: 1 1 auto;
+        min-width: fit-content;
+        padding: 8px 10px;
+        font-size: 12px;
+        text-align: center;
       }
 
       .menubar .spacer,
@@ -159,6 +138,10 @@
         border-radius: 10px;
       }
 
+      .app-shell {
+        padding-bottom: 124px;
+      }
+
       .footer-card {
         flex-direction: column;
         align-items: flex-start;
@@ -168,13 +151,7 @@
   </style>
 </head>
 <body>
-  <div class="nav-backdrop" id="navBackdrop"></div>
-
   <nav class="menubar" id="menuBar" aria-label="Navegação principal">
-    <button type="button" class="btn-menu-toggle" id="btnMenuToggle" aria-expanded="false" aria-controls="navDrawer">
-      ☰ Menu
-    </button>
-
     <div class="nav-drawer" id="navDrawer">
       <div class="nav-links">
         <button data-route="home" class="active">Home</button>
@@ -262,24 +239,6 @@
     document.getElementById("headerTitle").innerHTML =
       `<b>Painel Administrativo (${Dusono.escapeHtml(papelLabel)})</b> — Du'sono Colchões e Estofados`;
 
-    const navDrawer = document.getElementById("navDrawer");
-    const navBackdrop = document.getElementById("navBackdrop");
-    const btnMenuToggle = document.getElementById("btnMenuToggle");
-
-    function setMenuOpen(open) {
-      navDrawer.classList.toggle("open", open);
-      navBackdrop.classList.toggle("open", open);
-      btnMenuToggle.setAttribute("aria-expanded", String(open));
-    }
-
-    btnMenuToggle.addEventListener("click", () => {
-      setMenuOpen(!navDrawer.classList.contains("open"));
-    });
-    navBackdrop.addEventListener("click", () => setMenuOpen(false));
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    });
-
     const loadedScripts = new Set();
     let activeRoute = null;
     let navSeq = 0;
@@ -324,8 +283,6 @@
     }
 
     async function navigate(route, { updateHash = true } = {}) {
-      setMenuOpen(false);
-
       const target = ROUTES[route] ? route : "home";
       if (!podeAcessar(target)) {
         alert("Você não tem permissão para acessar este módulo.");
@@ -415,7 +372,6 @@
     }
 
     async function refreshAtual() {
-      setMenuOpen(false);
       atualizarRodape();
       const mod = window.DusonoViews[activeRoute];
       if (mod?.refresh) await mod.refresh();
@@ -428,7 +384,6 @@
     document.getElementById("btnRefresh").addEventListener("click", refreshAtual);
     document.addEventListener("keydown", (e) => { if (e.key === "F5") { e.preventDefault(); refreshAtual(); } });
     document.getElementById("btnAlertas").addEventListener("click", () => {
-      setMenuOpen(false);
       document.getElementById("alertDrawer").classList.toggle("open");
     });
     document.getElementById("btnFecharAlertas").addEventListener("click", () => document.getElementById("alertDrawer").classList.remove("open"));
