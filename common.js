@@ -5,9 +5,16 @@
   const API_URL_STORAGE = "dusono_api_url";
   const DEFAULT_API_BASE = "http://127.0.0.1:8000";
 
+  const ALLOWED_ROLES = new Set(["gerente", "conferente"]);
+
   function isLoginPage() {
     const p = (location.pathname || "").toLowerCase();
     return p.endsWith("/index.html") || p.endsWith("index.html") || p === "/";
+  }
+
+  function normalizeRole(raw) {
+    const role = String(raw || "").trim().toLowerCase();
+    return ALLOWED_ROLES.has(role) ? role : "";
   }
 
   function readSessionRaw() {
@@ -36,7 +43,9 @@
     if (isLoginPage()) return true;
     const parsed = readSessionRaw();
     const token = String(parsed?.token || parsed?.access_token || "").trim();
-    if (!token) {
+    const papel = normalizeRole(parsed?.papel || parsed?.role);
+
+    if (!token || !papel) {
       clearSessionAndRedirect();
       return false;
     }
@@ -48,12 +57,16 @@
     const fallbackApiKey = (localStorage.getItem(API_KEY_STORAGE) || "").trim();
 
     if (parsed) {
+      const token = String(parsed.token || parsed.access_token || "").trim();
+      const papel = normalizeRole(parsed.papel || parsed.role);
+      const valid = Boolean(token && papel);
+
       return {
-        token: String(parsed.token || parsed.access_token || "").trim(),
-        apiKey: String(parsed.api_key || fallbackApiKey || "").trim(),
+        token: valid ? token : "",
+        apiKey: valid ? String(parsed.api_key || fallbackApiKey || "").trim() : "",
         baseUrl: String(parsed.base_url || "").trim(),
         username: String(parsed.username || parsed.nome || "Usuário").trim(),
-        papel: String(parsed.papel || parsed.role || "operador").trim().toLowerCase(),
+        papel,
       };
     }
 
@@ -62,7 +75,7 @@
       apiKey: fallbackApiKey,
       baseUrl: "",
       username: "Visitante",
-      papel: "operador",
+      papel: "",
     };
   }
 
@@ -215,8 +228,11 @@
   }
 
   // Impede continuar navegando após sair ou ao usar o botão Voltar do navegador
-  window.addEventListener("pageshow", () => {
-    ensureActiveSession();
+  window.addEventListener("pageshow", (event) => {
+    if (!ensureActiveSession()) return;
+    if (event.persisted) {
+      location.reload();
+    }
   });
 
   window.addEventListener("popstate", () => {
