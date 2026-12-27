@@ -16,6 +16,7 @@
     container: null,
     items: [],
     lojas: [],
+    patchesRecentes: new Map(),
     lojaSelecionadaChave: null,
     pedidoAtual: null,
     abortCtrl: null,
@@ -770,10 +771,18 @@
   }
 
   function aplicarAtualizacaoLocal(id, patch) {
+    const chave = String(id);
+    const anterior = state.patchesRecentes.get(chave)?.patch || {};
+    const combinado = { ...anterior, ...patch };
+    state.patchesRecentes.set(chave, {
+      patch: combinado,
+      expiraEm: Date.now() + 15000,
+    });
+
     state.items = state.items.map((p) => {
-      const pid = p.id ?? p.numero;
-      if (String(pid) !== String(id)) return p;
-      return { ...p, ...patch };
+      const pid = String(p.id ?? p.numero);
+      if (pid !== chave) return p;
+      return { ...p, ...combinado };
     });
   }
 
@@ -796,7 +805,14 @@
         method: "POST",
         body: {},
       });
-      aplicarAtualizacaoLocal(id, resp && typeof resp === "object" ? resp : { status: "entregue" });
+      const filtro = q('[data-role="filtro-status"]');
+      if (filtro && filtro.value && normalizarStatus(filtro.value) !== "entregue") {
+        filtro.value = "";
+      }
+      aplicarAtualizacaoLocal(id, {
+        _snapshot: pedido,
+        ...(resp && typeof resp === "object" ? resp : { status: "entregue" }),
+      });
       fecharModal();
       await carregarDados();
       if (chaveLojaAberta) {
@@ -845,12 +861,10 @@
         filtro.value = "";
       }
 
-      aplicarAtualizacaoLocal(
-        id,
-        resp && typeof resp === "object"
-          ? { ...payload, ...resp }
-          : payload
-      );
+      aplicarAtualizacaoLocal(id, {
+        _snapshot: pedido,
+        ...(resp && typeof resp === "object" ? { ...payload, ...resp } : payload),
+      });
 
       fecharModal();
       await carregarDados();
@@ -880,7 +894,37 @@
         throw pedidosRes.reason;
       }
 
-      state.items = normalizarLista(pedidosRes.value);
+      const agora = Date.now();
+      const listaServidor = normalizarLista(pedidosRes.value);
+
+      state.items = listaServidor.map((p) => {
+        const pid = String(p.id ?? p.numero);
+        const rec = state.patchesRecentes.get(pid);
+        if (!rec || rec.expiraEm < agora) return p;
+
+        const { _snapshot, ...patchLimpo } = rec.patch || {};
+        const merged = { ...p, ...patchLimpo };
+        if (
+          patchLimpo.status &&
+          normalizarStatus(p.status) === normalizarStatus(patchLimpo.status)
+        ) {
+          state.patchesRecentes.delete(pid);
+        }
+        return merged;
+      });
+
+      for (const [pid, rec] of state.patchesRecentes.entries()) {
+        if (rec.expiraEm < agora) {
+          state.patchesRecentes.delete(pid);
+          continue;
+        }
+        const existe = state.items.some((p) => String(p.id ?? p.numero) === pid);
+        if (!existe && rec.patch?._snapshot) {
+          const { _snapshot, ...patchLimpo } = rec.patch;
+          state.items.unshift({ ..._snapshot, ...patchLimpo });
+        }
+      }
+
       state.lojas =
         parceirosRes.status === "fulfilled"
           ? normalizarLista(parceirosRes.value)
