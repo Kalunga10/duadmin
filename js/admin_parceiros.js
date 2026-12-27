@@ -3,11 +3,19 @@
   let state = {
     container: null,
     items: [],
+    keysItems: [],
+    keysParceiroId: null,
     abortCtrl: null,
     cleanups: [],
   };
 
   const q = (sel) => state.container?.querySelector(sel);
+
+  function isGerente() {
+    const s = Dusono.getSession?.() || {};
+    const papel = s.papel || s.usuario?.papel || s.perfil || "";
+    return String(papel).toLowerCase() === "gerente";
+  }
 
   function bind(el, evt, fn) {
     if (!el) return;
@@ -36,12 +44,27 @@
     return true;
   }
 
+  function formatarData(iso) {
+    if (!iso) return "-";
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString("pt-BR");
+  }
+
+  function mostrarChaveGerada(rawKey) {
+    const box = q('[data-role="key-secret-box"]');
+    const input = q('[data-role="key-secret-value"]');
+    if (!box || !input || !rawKey) return;
+    input.value = rawKey;
+    box.style.display = "block";
+  }
+
   function renderTabela() {
     const tbody = q('[data-role="tbody"]');
     const contador = q('[data-role="contador"]');
     const headerCount = q("thead th")?.length || 8;
     if (!tbody) return;
 
+    const gerente = isGerente();
     const termo = (q('[data-role="busca"]')?.value || "").trim().toLowerCase();
     const statusFiltro = (q('[data-role="filtro-status"]')?.value || "").trim().toLowerCase();
 
@@ -99,6 +122,14 @@
         ? `<td><b>${Dusono.escapeHtml(Dusono.formatMoney(p.credito_disponivel ?? 0))}</b> <span style="color:var(--text-muted);">/ ${Dusono.escapeHtml(Dusono.formatMoney(p.limite_credito ?? 0))}</span></td>`
         : "";
 
+      const acoesGerente = gerente
+        ? `
+          <button type="button" class="btn btn-outline" data-senha="${Dusono.escapeHtml(id)}">Senha</button>
+          <button type="button" class="btn btn-outline" data-keys="${Dusono.escapeHtml(id)}">API Keys</button>
+          <button type="button" class="btn btn-outline" data-revogar-key="${Dusono.escapeHtml(id)}">Revogar key</button>
+        `
+        : "";
+
       return `
         <tr>
           <td>${Dusono.escapeHtml(id)}</td>
@@ -109,9 +140,43 @@
           ${colCredito}
           <td><span class="badge ${ativo ? "badge-success" : "badge-danger"}">${ativo ? "Ativo" : "Inativo"}</span></td>
           <td>
-            <div class="btn-row">
+            <div class="btn-row" style="flex-wrap:wrap; gap:6px;">
               <button type="button" class="btn btn-outline" data-edit="${Dusono.escapeHtml(id)}">Editar</button>
               <button type="button" class="btn btn-danger" data-toggle="${Dusono.escapeHtml(id)}">${ativo ? "Inativar" : "Ativar"}</button>
+              ${acoesGerente}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function renderKeysTabela() {
+    const tbody = q('[data-role="keys-tbody"]');
+    if (!tbody) return;
+
+    if (!state.keysItems.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Nenhuma API Key cadastrada para este parceiro.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = state.keysItems.map((k) => {
+      const ativo = Boolean(k.ativo);
+      return `
+        <tr>
+          <td>${Dusono.escapeHtml(k.id)}</td>
+          <td>${Dusono.escapeHtml(k.nome_cliente || "-")}</td>
+          <td><code>${Dusono.escapeHtml(k.prefixo || "-")}</code></td>
+          <td><span class="badge ${ativo ? "badge-success" : "badge-danger"}">${ativo ? "Ativa" : "Revogada"}</span></td>
+          <td>${Dusono.escapeHtml(formatarData(k.ultimo_uso))}</td>
+          <td>
+            <div class="btn-row" style="gap:6px;">
+              <button type="button" class="btn btn-outline" data-key-acao="rotacionar" data-key-id="${Dusono.escapeHtml(k.id)}">Rotacionar</button>
+              ${
+                ativo
+                  ? `<button type="button" class="btn btn-danger" data-key-acao="revogar" data-key-id="${Dusono.escapeHtml(k.id)}">Revogar</button>`
+                  : `<button type="button" class="btn btn-outline" data-key-acao="ativar" data-key-id="${Dusono.escapeHtml(k.id)}">Ativar</button>`
+              }
             </div>
           </td>
         </tr>
@@ -162,6 +227,136 @@
   function fecharModal() {
     const modal = q('[data-role="modal"]');
     if (modal) modal.style.display = "none";
+  }
+
+  function abrirModalSenha(parceiro) {
+    const modal = q('[data-role="modal-senha"]');
+    const form = q('[data-role="form-senha"]');
+    const titulo = q('[data-role="senha-titulo"]');
+    if (!modal || !form || !parceiro) return;
+
+    form.reset();
+    setField(form, "parceiro_id", parceiro.id);
+    if (titulo) {
+      titulo.textContent = `Redefinir senha — ${parceiro.nome_fantasia || parceiro.razao_social || `#${parceiro.id}`}`;
+    }
+    modal.style.display = "flex";
+  }
+
+  function fecharModalSenha() {
+    const modal = q('[data-role="modal-senha"]');
+    if (modal) modal.style.display = "none";
+  }
+
+  async function abrirModalKeys(parceiro) {
+    const modal = q('[data-role="modal-keys"]');
+    const titulo = q('[data-role="keys-titulo"]');
+    const subtitulo = q('[data-role="keys-subtitulo"]');
+    const box = q('[data-role="key-secret-box"]');
+    if (!modal || !parceiro) return;
+
+    state.keysParceiroId = parceiro.id;
+    if (box) box.style.display = "none";
+    if (titulo) {
+      titulo.textContent = `API Keys — ${parceiro.nome_fantasia || parceiro.razao_social || `#${parceiro.id}`}`;
+    }
+    if (subtitulo) subtitulo.textContent = `Login: ${parceiro.login || "-"} · CNPJ: ${parceiro.cnpj || "-"}`;
+    modal.style.display = "flex";
+
+    await carregarKeysParceiro(parceiro.id);
+  }
+
+  function fecharModalKeys() {
+    const modal = q('[data-role="modal-keys"]');
+    if (modal) modal.style.display = "none";
+    state.keysParceiroId = null;
+    state.keysItems = [];
+  }
+
+  async function carregarKeysParceiro(parceiroId) {
+    const tbody = q('[data-role="keys-tbody"]');
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Carregando chaves...</td></tr>`;
+
+    Dusono.setLoading(true, "Carregando API Keys");
+    try {
+      const data = await Dusono.apiFetch(`${ENDPOINT}/${encodeURIComponent(parceiroId)}/api-key/`);
+      state.keysItems = normalizarLista(data);
+      renderKeysTabela();
+    } catch (err) {
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Erro ao carregar chaves: ${Dusono.escapeHtml(err.message)}</td></tr>`;
+      }
+    } finally {
+      Dusono.setLoading(false);
+    }
+  }
+
+  async function gerarKeyParceiro() {
+    const parceiroId = state.keysParceiroId;
+    if (!parceiroId) return;
+
+    Dusono.setLoading(true, "Gerando API Key");
+    try {
+      const data = await Dusono.apiFetch(`${ENDPOINT}/${encodeURIComponent(parceiroId)}/api-key/`, {
+        method: "POST",
+        body: {},
+        timeoutMs: 45000,
+      });
+      if (data?.api_key) mostrarChaveGerada(data.api_key);
+      await carregarKeysParceiro(parceiroId);
+    } catch (err) {
+      alert(`Falha ao gerar API Key: ${err.message}`);
+    } finally {
+      Dusono.setLoading(false);
+    }
+  }
+
+  async function executarAcaoKey(parceiroId, acao, keyId = null) {
+    const body = keyId ? { key_id: Number(keyId) } : {};
+    Dusono.setLoading(true, "Atualizando API Key");
+    try {
+      const data = await Dusono.apiFetch(
+        `${ENDPOINT}/${encodeURIComponent(parceiroId)}/api-key/${encodeURIComponent(acao)}/`,
+        {
+          method: "POST",
+          body,
+          timeoutMs: 45000,
+        }
+      );
+      if (data?.api_key) mostrarChaveGerada(data.api_key);
+      if (String(state.keysParceiroId) === String(parceiroId)) {
+        await carregarKeysParceiro(parceiroId);
+      } else {
+        alert(data?.message || "Ação concluída com sucesso.");
+      }
+    } catch (err) {
+      alert(`Falha na ação da API Key: ${err.message}`);
+    } finally {
+      Dusono.setLoading(false);
+    }
+  }
+
+  async function salvarSenhaForm(ev) {
+    ev.preventDefault();
+    const form = ev.currentTarget;
+    const parceiroId = (form.elements.parceiro_id?.value || "").trim();
+    const novaSenha = (form.elements.nova_senha?.value || "").trim();
+    if (!parceiroId || novaSenha.length < 6) return;
+
+    Dusono.setLoading(true, "Redefinindo senha");
+    try {
+      const data = await Dusono.apiFetch(`${ENDPOINT}/${encodeURIComponent(parceiroId)}/senha/`, {
+        method: "POST",
+        body: { nova_senha: novaSenha },
+        timeoutMs: 45000,
+      });
+      fecharModalSenha();
+      alert(data?.message || "Senha redefinida com sucesso.");
+    } catch (err) {
+      alert(`Falha ao redefinir senha: ${err.message}`);
+    } finally {
+      Dusono.setLoading(false);
+    }
   }
 
   async function carregarDados() {
@@ -279,9 +474,28 @@
     bind(q('[data-role="busca"]'), "input", renderTabela);
     bind(q('[data-role="filtro-status"]'), "change", renderTabela);
     bind(q('[data-role="form"]'), "submit", salvarForm);
+    bind(q('[data-role="form-senha"]'), "submit", salvarSenhaForm);
+    bind(q('[data-action="gerar-key"]'), "click", gerarKeyParceiro);
+
+    bind(q('[data-action="copiar-key"]'), "click", async () => {
+      const val = q('[data-role="key-secret-value"]')?.value || "";
+      if (!val) return;
+      try {
+        await navigator.clipboard.writeText(val);
+        alert("API Key copiada para a área de transferência.");
+      } catch (_) {
+        q('[data-role="key-secret-value"]')?.select();
+      }
+    });
 
     state.container.querySelectorAll('[data-action="fechar-modal"]').forEach((btn) => {
       bind(btn, "click", fecharModal);
+    });
+    state.container.querySelectorAll('[data-action="fechar-senha"]').forEach((btn) => {
+      bind(btn, "click", fecharModalSenha);
+    });
+    state.container.querySelectorAll('[data-action="fechar-keys"]').forEach((btn) => {
+      bind(btn, "click", fecharModalKeys);
     });
 
     bind(q('[data-role="tbody"]'), "click", (ev) => {
@@ -294,7 +508,36 @@
       const btnToggle = ev.target.closest("[data-toggle]");
       if (btnToggle) {
         alternarStatus(btnToggle.dataset.toggle);
+        return;
       }
+      const btnSenha = ev.target.closest("[data-senha]");
+      if (btnSenha) {
+        const parceiro = state.items.find((p) => String(p.id) === String(btnSenha.dataset.senha));
+        if (parceiro) abrirModalSenha(parceiro);
+        return;
+      }
+      const btnKeys = ev.target.closest("[data-keys]");
+      if (btnKeys) {
+        const parceiro = state.items.find((p) => String(p.id) === String(btnKeys.dataset.keys));
+        if (parceiro) abrirModalKeys(parceiro);
+        return;
+      }
+      const btnRevogar = ev.target.closest("[data-revogar-key]");
+      if (btnRevogar) {
+        const id = btnRevogar.dataset.revogarKey;
+        if (confirm(`Revogar a API Key ativa do parceiro #${id}?`)) {
+          executarAcaoKey(id, "revogar");
+        }
+      }
+    });
+
+    bind(q('[data-role="keys-tbody"]'), "click", (ev) => {
+      const btn = ev.target.closest("[data-key-acao]");
+      if (!btn || !state.keysParceiroId) return;
+      const acao = btn.dataset.keyAcao;
+      const keyId = btn.dataset.keyId;
+      if (acao === "revogar" && !confirm(`Revogar a chave #${keyId}?`)) return;
+      executarAcaoKey(state.keysParceiroId, acao, keyId);
     });
 
     carregarDados();
@@ -303,6 +546,8 @@
   function unmount() {
     state.abortCtrl?.abort();
     state.abortCtrl = null;
+    state.keysParceiroId = null;
+    state.keysItems = [];
     state.cleanups.forEach((fn) => {
       try { fn(); } catch (_) {}
     });
