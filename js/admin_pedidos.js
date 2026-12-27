@@ -427,6 +427,7 @@
     const itensBody = q('[data-role="modal-itens"]');
     const selStatus = q('[data-role="modal-status"]');
     const inputNfe = q('[data-role="modal-nfe-input"]');
+    const inputObs = q('[data-role="modal-obs-input"]');
     const btnEntrega = q('[data-action="confirmar-entrega"]');
     if (!modal || !pedido) return;
 
@@ -485,6 +486,9 @@
     }
     if (inputNfe) {
       inputNfe.value = normalizarChaveNfe(pedido.chave_nf);
+    }
+    if (inputObs) {
+      inputObs.value = obs;
     }
     atualizarCampoNfeStatus();
 
@@ -835,6 +839,7 @@
     const encodedId = encodeURIComponent(id);
     const precisaNota = ["faturado", "em_rota"].includes(normalizarStatus(status));
     const chaveNfe = normalizarChaveNfe(q('[data-role="modal-nfe-input"]')?.value);
+    const obsTexto = String(q('[data-role="modal-obs-input"]')?.value ?? "").trim();
 
     if (precisaNota && !chaveNfe) {
       alert("Informe o número ou chave da NF-e para marcar como Faturado ou Em rota.");
@@ -845,6 +850,9 @@
     const payload = { status };
     if (precisaNota) {
       payload.chave_nf = chaveNfe;
+    }
+    if (obsTexto !== obsPedido(pedido)) {
+      payload.obs = obsTexto;
     }
 
     const chaveLojaAberta = state.lojaSelecionadaChave;
@@ -904,10 +912,13 @@
 
         const { _snapshot, ...patchLimpo } = rec.patch || {};
         const merged = { ...p, ...patchLimpo };
-        if (
-          patchLimpo.status &&
-          normalizarStatus(p.status) === normalizarStatus(patchLimpo.status)
-        ) {
+        const statusOk =
+          !patchLimpo.status ||
+          normalizarStatus(p.status) === normalizarStatus(patchLimpo.status);
+        const obsOk =
+          patchLimpo.obs === undefined ||
+          obsPedido(p) === String(patchLimpo.obs).trim();
+        if (statusOk && obsOk) {
           state.patchesRecentes.delete(pid);
         }
         return merged;

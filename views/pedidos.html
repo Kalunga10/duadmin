@@ -130,7 +130,7 @@
       </div>
 
       <div class="toolbar" style="margin-bottom:0; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; flex:1 1 420px;">
           <label style="font-size:12px; font-weight:600; display:flex; align-items:center; gap:8px;">
             <span>Alterar status</span>
             <select class="select" data-role="modal-status">
@@ -156,6 +156,17 @@
               data-role="modal-nfe-input"
               placeholder="Ex.: 000123456 ou 44 dígitos"
               style="min-width:230px;"
+            />
+          </label>
+
+          <label style="font-size:12px; font-weight:600; display:flex; align-items:center; gap:8px; flex:1 1 260px;">
+            <span>Observação</span>
+            <input
+              type="text"
+              class="input"
+              data-role="modal-obs-input"
+              placeholder="Ex.: Conferir carga, entregar no fundo..."
+              style="width:100%; min-width:220px;"
             />
           </label>
         </div>
