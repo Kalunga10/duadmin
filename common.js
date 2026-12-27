@@ -5,15 +5,42 @@
   const API_URL_STORAGE = "dusono_api_url";
   const DEFAULT_API_BASE = "http://127.0.0.1:8000";
 
+  function isLoginPage() {
+    const p = (location.pathname || "").toLowerCase();
+    return p.endsWith("/index.html") || p.endsWith("index.html") || p === "/";
+  }
+
   function readSessionRaw() {
     try {
-      const raw = localStorage.getItem(SESSION_KEY);
+      // sessionStorage é apagado automaticamente ao fechar a aba/navegador
+      const raw = sessionStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return parsed && typeof parsed === "object" ? parsed : null;
     } catch (_) {
       return null;
     }
+  }
+
+  function clearSessionAndRedirect() {
+    try {
+      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_KEY);
+    } catch (_) {}
+    if (!isLoginPage()) {
+      location.replace("index.html");
+    }
+  }
+
+  function ensureActiveSession() {
+    if (isLoginPage()) return true;
+    const parsed = readSessionRaw();
+    const token = String(parsed?.token || parsed?.access_token || "").trim();
+    if (!token) {
+      clearSessionAndRedirect();
+      return false;
+    }
+    return true;
   }
 
   function getSession() {
@@ -114,11 +141,7 @@
       });
 
       if (resp.status === 401) {
-        const hasSession = Boolean(readSessionRaw());
-        localStorage.removeItem(SESSION_KEY);
-        if (hasSession && !location.pathname.endsWith("/index.html") && !location.pathname.endsWith("index.html")) {
-          location.href = "index.html";
-        }
+        clearSessionAndRedirect();
         throw new Error("Sessão expirada ou não autorizada (401).");
       }
 
@@ -191,11 +214,23 @@
     });
   }
 
+  // Impede continuar navegando após sair ou ao usar o botão Voltar do navegador
+  window.addEventListener("pageshow", () => {
+    ensureActiveSession();
+  });
+
+  window.addEventListener("popstate", () => {
+    ensureActiveSession();
+  });
+
+  ensureActiveSession();
+
   window.Dusono = {
     getSession,
     getHeaders,
     apiUrl,
     apiFetch,
+    clearSessionAndRedirect,
     escapeHtml,
     formatMoney,
     setLoading,
