@@ -130,20 +130,36 @@
       </div>
 
       <div class="toolbar" style="margin-bottom:0; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-        <label style="font-size:12px; font-weight:600; display:flex; align-items:center; gap:8px;">
-          <span>Alterar status</span>
-          <select class="select" data-role="modal-status">
-            <option value="criado">Criado</option>
-            <option value="em_analise">Em análise</option>
-            <option value="aprovado">Aprovado</option>
-            <option value="em_producao">Em produção</option>
-            <option value="faturado">Faturado</option>
-            <option value="em_rota">Em rota</option>
-            <option value="entregue">Entregue</option>
-            <option value="enviado">Enviado</option>
-            <option value="cancelado">Cancelado</option>
-          </select>
-        </label>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+          <label style="font-size:12px; font-weight:600; display:flex; align-items:center; gap:8px;">
+            <span>Alterar status</span>
+            <select class="select" data-role="modal-status">
+              <option value="criado">Criado</option>
+              <option value="em_analise">Em análise</option>
+              <option value="aprovado">Aprovado</option>
+              <option value="em_producao">Em produção</option>
+              <option value="faturado">Faturado</option>
+              <option value="em_rota">Em rota</option>
+              <option value="enviado">Enviado</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+          </label>
+
+          <label
+            data-role="modal-nfe-campo"
+            style="display:none; font-size:12px; font-weight:600; align-items:center; gap:8px;"
+          >
+            <span>Número / Chave da NF-e *</span>
+            <input
+              type="text"
+              class="input"
+              data-role="modal-nfe-input"
+              placeholder="Ex.: 000123456 ou 44 dígitos"
+              style="min-width:230px;"
+            />
+          </label>
+        </div>
+
         <div class="btn-row">
           <button type="button" class="btn btn-outline" data-action="confirmar-entrega" style="display:none;">
             Confirmar entrega

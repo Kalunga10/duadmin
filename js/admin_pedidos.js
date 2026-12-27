@@ -395,12 +395,27 @@
     }
   }
 
+  function atualizarCampoNfeStatus() {
+    const selStatus = q('[data-role="modal-status"]');
+    const boxCampo = q('[data-role="modal-nfe-campo"]');
+    const inputNfe = q('[data-role="modal-nfe-input"]');
+    if (!selStatus || !boxCampo) return;
+
+    const precisaNota = ["faturado", "em_rota"].includes(normalizarStatus(selStatus.value));
+    boxCampo.style.display = precisaNota ? "flex" : "none";
+
+    if (precisaNota && inputNfe && !inputNfe.value.trim()) {
+      inputNfe.value = normalizarChaveNfe(state.pedidoAtual?.chave_nf);
+    }
+  }
+
   function abrirModal(pedido) {
     const modal = q('[data-role="modal"]');
     const titulo = q('[data-role="modal-titulo"]');
     const resumo = q('[data-role="modal-resumo"]');
     const itensBody = q('[data-role="modal-itens"]');
     const selStatus = q('[data-role="modal-status"]');
+    const inputNfe = q('[data-role="modal-nfe-input"]');
     const btnEntrega = q('[data-action="confirmar-entrega"]');
     if (!modal || !pedido) return;
 
@@ -457,6 +472,10 @@
       const hasOption = Array.from(selStatus.options).some((opt) => opt.value === st);
       selStatus.value = hasOption ? st : "criado";
     }
+    if (inputNfe) {
+      inputNfe.value = normalizarChaveNfe(pedido.chave_nf);
+    }
+    atualizarCampoNfeStatus();
 
     if (btnEntrega) {
       btnEntrega.style.display = st === "em_rota" ? "inline-flex" : "none";
@@ -482,6 +501,14 @@
     }
   }
 
+  function aplicarAtualizacaoLocal(id, patch) {
+    state.items = state.items.map((p) => {
+      const pid = p.id ?? p.numero;
+      if (String(pid) !== String(id)) return p;
+      return { ...p, ...patch };
+    });
+  }
+
   async function confirmarEntrega() {
     const pedido = state.pedidoAtual;
     if (!pedido) return;
@@ -493,14 +520,20 @@
       return;
     }
 
+    const chaveLojaAberta = state.lojaSelecionadaChave;
+
     Dusono.setLoading(true, "Confirmando entrega");
     try {
-      await Dusono.apiFetch(`${ENDPOINT}/${encodeURIComponent(id)}/confirmar-entrega/`, {
+      const resp = await Dusono.apiFetch(`${ENDPOINT}/${encodeURIComponent(id)}/confirmar-entrega/`, {
         method: "POST",
         body: {},
       });
+      aplicarAtualizacaoLocal(id, resp && typeof resp === "object" ? resp : { status: "entregue" });
       fecharModal();
       await carregarDados();
+      if (chaveLojaAberta) {
+        abrirModalLoja(chaveLojaAberta);
+      }
     } catch (err) {
       alert(`Falha ao confirmar entrega: ${err.message}`);
     } finally {
@@ -515,24 +548,47 @@
 
     const id = pedido.id ?? pedido.numero;
     const status = selStatus.value;
-    const atual = normalizarStatus(pedido.status);
     const encodedId = encodeURIComponent(id);
+    const precisaNota = ["faturado", "em_rota"].includes(normalizarStatus(status));
+    const chaveNfe = normalizarChaveNfe(q('[data-role="modal-nfe-input"]')?.value);
+
+    if (precisaNota && !chaveNfe) {
+      alert("Informe o número ou chave da NF-e para marcar como Faturado ou Em rota.");
+      q('[data-role="modal-nfe-input"]')?.focus();
+      return;
+    }
+
+    const payload = { status };
+    if (precisaNota) {
+      payload.chave_nf = chaveNfe;
+    }
+
+    const chaveLojaAberta = state.lojaSelecionadaChave;
 
     Dusono.setLoading(true, "Atualizando pedido");
     try {
-      if (status === "entregue" && atual === "em_rota") {
-        await Dusono.apiFetch(`${ENDPOINT}/${encodedId}/confirmar-entrega/`, {
-          method: "POST",
-          body: {},
-        });
-      } else {
-        await Dusono.apiFetch(`${ENDPOINT}/${encodedId}/`, {
-          method: "PATCH",
-          body: { status },
-        });
+      const resp = await Dusono.apiFetch(`${ENDPOINT}/${encodedId}/`, {
+        method: "PATCH",
+        body: payload,
+      });
+
+      const filtro = q('[data-role="filtro-status"]');
+      if (filtro && filtro.value && normalizarStatus(filtro.value) !== normalizarStatus(status)) {
+        filtro.value = "";
       }
+
+      aplicarAtualizacaoLocal(
+        id,
+        resp && typeof resp === "object"
+          ? { ...payload, ...resp }
+          : payload
+      );
+
       fecharModal();
       await carregarDados();
+      if (chaveLojaAberta) {
+        abrirModalLoja(chaveLojaAberta);
+      }
     } catch (err) {
       alert(`Falha ao atualizar status: ${err.message}`);
     } finally {
@@ -584,6 +640,7 @@
     bind(q('[data-action="copiar-nfe"]'), "click", copiarChaveNfe);
     bind(q('[data-role="busca"]'), "input", renderCardsEWidgets);
     bind(q('[data-role="filtro-status"]'), "change", renderCardsEWidgets);
+    bind(q('[data-role="modal-status"]'), "change", atualizarCampoNfeStatus);
 
     bind(q('[data-role="cards-lojas"]'), "click", (ev) => {
       const btn = ev.target.closest("[data-abrir-loja]");
