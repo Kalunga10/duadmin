@@ -6,32 +6,197 @@
   <title>Du'sono - Administração</title>
   <link rel="stylesheet" href="styles.css" />
   <style>
+    .menubar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      backdrop-filter: blur(8px);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    .btn-menu-toggle {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: var(--primary, #1B2380);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nav-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 55;
+    }
+
+    .nav-backdrop.open {
+      display: block;
+    }
+
     .alert-drawer { display: none; padding: 16px 20px; border-left: 5px solid var(--primary); }
     .alert-drawer.open { display: block; }
     .alert-drawer.has-new { border-left-color: var(--danger); }
-    .alert-drawer-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .alert-drawer-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
     .alert-list { display: flex; flex-direction: column; gap: 8px; }
     .alert-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 10px; background: #F8FAFC; border: 1px solid var(--border-light); font-size: 13px; }
     .alert-item.unread { background: var(--danger-bg); border-color: var(--danger-border); }
     .alert-btn.has-new { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+
+    /* Imagem central ampliada */
+    .banner-home {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px;
+      position: relative;
+      min-height: 360px;
+    }
+
+    .banner-media-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .banner-home img {
+      width: 100%;
+      max-width: 780px;
+      max-height: 460px;
+      object-fit: contain;
+      border-radius: 14px;
+      box-shadow: 0 12px 30px rgba(27, 35, 128, 0.14);
+      display: block;
+    }
+
+    @media (max-width: 900px) {
+      .menubar {
+        justify-content: space-between;
+        padding: 10px 12px;
+      }
+
+      .btn-menu-toggle {
+        display: inline-flex;
+      }
+
+      .nav-drawer {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(300px, 84vw);
+        background: #fff;
+        border-right: 1px solid var(--border-light, #E2E8F0);
+        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+        z-index: 60;
+        padding: 18px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        transform: translateX(-105%);
+        transition: transform 0.2s ease;
+        overflow-y: auto;
+      }
+
+      .nav-drawer.open {
+        transform: translateX(0);
+      }
+
+      .nav-links,
+      .nav-actions {
+        flex-direction: column;
+        align-items: stretch;
+        margin-left: 0;
+        gap: 6px;
+      }
+
+      .nav-drawer button {
+        justify-content: flex-start;
+        width: 100%;
+        padding: 11px 14px;
+        text-align: left;
+      }
+
+      .menubar .spacer,
+      .menubar .sep {
+        display: none;
+      }
+
+      .banner-home {
+        padding: 16px 10px;
+        min-height: 240px;
+      }
+
+      .banner-home img {
+        max-height: 320px;
+        border-radius: 10px;
+      }
+
+      .footer-card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+    }
   </style>
 </head>
 <body>
-  <nav class="menubar" id="menuBar">
-    <button data-route="home" class="active">Home</button>
-    <button data-route="parceiros" id="navParceiros">Parceiros</button>
-    <button data-route="vendas" id="navVendas">Vendas diárias</button>
-    <button data-route="pedidos">Pedidos</button>
-    <button data-route="produtos" id="navProdutos">Produtos</button>
-    <button data-route="estoques">Estoques</button>
-    <button id="btnRefresh" title="Atalho: F5">Refresh</button>
-    <span class="spacer"></span>
-    <button type="button" class="btn alert-btn" id="btnAlertas">
-      🔔 Novidades <span class="badge" id="alertBadge">0</span>
+  <div class="nav-backdrop" id="navBackdrop"></div>
+
+  <nav class="menubar" id="menuBar" aria-label="Navegação principal">
+    <button type="button" class="btn-menu-toggle" id="btnMenuToggle" aria-expanded="false" aria-controls="navDrawer">
+      ☰ Menu
     </button>
-    <span class="sep"></span>
-    <button id="btnTrocarUsuario">Trocar usuário</button>
-    <button id="btnSair">Sair</button>
+
+    <div class="nav-drawer" id="navDrawer">
+      <div class="nav-links">
+        <button data-route="home" class="active">Home</button>
+        <button data-route="parceiros" id="navParceiros">Parceiros</button>
+        <button data-route="vendas" id="navVendas">Vendas diárias</button>
+        <button data-route="pedidos">Pedidos</button>
+        <button data-route="produtos" id="navProdutos">Produtos</button>
+        <button data-route="estoques">Estoques</button>
+        <button type="button" id="btnRefresh" title="Atalho: F5">Refresh</button>
+      </div>
+
+      <span class="spacer"></span>
+
+      <div class="nav-actions">
+        <button type="button" class="btn alert-btn" id="btnAlertas">
+          🔔 Novidades <span class="badge" id="alertBadge">0</span>
+        </button>
+        <span class="sep"></span>
+        <button type="button" id="btnTrocarUsuario">Trocar usuário</button>
+        <button type="button" id="btnSair">Sair</button>
+      </div>
+    </div>
   </nav>
 
   <div class="app-shell">
@@ -97,6 +262,24 @@
     document.getElementById("headerTitle").innerHTML =
       `<b>Painel Administrativo (${Dusono.escapeHtml(papelLabel)})</b> — Du'sono Colchões e Estofados`;
 
+    const navDrawer = document.getElementById("navDrawer");
+    const navBackdrop = document.getElementById("navBackdrop");
+    const btnMenuToggle = document.getElementById("btnMenuToggle");
+
+    function setMenuOpen(open) {
+      navDrawer.classList.toggle("open", open);
+      navBackdrop.classList.toggle("open", open);
+      btnMenuToggle.setAttribute("aria-expanded", String(open));
+    }
+
+    btnMenuToggle.addEventListener("click", () => {
+      setMenuOpen(!navDrawer.classList.contains("open"));
+    });
+    navBackdrop.addEventListener("click", () => setMenuOpen(false));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    });
+
     const loadedScripts = new Set();
     let activeRoute = null;
     let navSeq = 0;
@@ -124,11 +307,13 @@
       const area = document.getElementById("contentArea");
       area.innerHTML = `
         <div class="card banner-home">
-          <img src="imgs/logo_pedidos.jpeg" alt="Du'sono - Sistema de Pedidos"
-               onerror="this.src='img/logo_pedidos.jpeg';" />
-          <span class="banner-z" style="left:46%; top:46%; font-size:18px; animation-delay:0s;">z</span>
-          <span class="banner-z" style="left:50%; top:40%; font-size:26px; animation-delay:1.1s;">ZZ</span>
-          <div class="btn-row" style="margin-top:16px;">
+          <div class="banner-media-wrap">
+            <img src="imgs/logo_pedidos.jpeg" alt="Du'sono - Sistema de Pedidos"
+                 onerror="this.onerror=null; this.src='img/logo_pedidos.jpeg';" />
+            <span class="banner-z" style="left:46%; top:46%; font-size:20px; animation-delay:0s;">z</span>
+            <span class="banner-z" style="left:50%; top:40%; font-size:30px; animation-delay:1.1s;">ZZ</span>
+          </div>
+          <div class="btn-row" style="margin-top:20px;">
             <button type="button" class="btn btn-primary" id="btnAbrirAlertasHome">Ver alertas e novidades</button>
           </div>
         </div>
@@ -139,6 +324,8 @@
     }
 
     async function navigate(route, { updateHash = true } = {}) {
+      setMenuOpen(false);
+
       const target = ROUTES[route] ? route : "home";
       if (!podeAcessar(target)) {
         alert("Você não tem permissão para acessar este módulo.");
@@ -148,7 +335,6 @@
       const seq = ++navSeq;
       const area = document.getElementById("contentArea");
 
-      // Desmonta módulo anterior
       if (activeRoute && window.DusonoViews[activeRoute]?.unmount) {
         try { window.DusonoViews[activeRoute].unmount(); } catch (_) {}
       }
@@ -229,6 +415,7 @@
     }
 
     async function refreshAtual() {
+      setMenuOpen(false);
       atualizarRodape();
       const mod = window.DusonoViews[activeRoute];
       if (mod?.refresh) await mod.refresh();
@@ -240,7 +427,10 @@
     });
     document.getElementById("btnRefresh").addEventListener("click", refreshAtual);
     document.addEventListener("keydown", (e) => { if (e.key === "F5") { e.preventDefault(); refreshAtual(); } });
-    document.getElementById("btnAlertas").addEventListener("click", () => document.getElementById("alertDrawer").classList.toggle("open"));
+    document.getElementById("btnAlertas").addEventListener("click", () => {
+      setMenuOpen(false);
+      document.getElementById("alertDrawer").classList.toggle("open");
+    });
     document.getElementById("btnFecharAlertas").addEventListener("click", () => document.getElementById("alertDrawer").classList.remove("open"));
     document.getElementById("btnMarcarLidos").addEventListener("click", () => {
       alerts = alerts.map((x) => ({ ...x, lido: true }));
