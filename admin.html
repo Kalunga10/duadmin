@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Du'sono - Administração</title>
   <link rel="stylesheet" href="styles.css" />
-  <style>
+<style>
     .menubar {
       position: sticky;
       top: 0;
@@ -105,37 +105,56 @@
 
     @media (max-width: 900px) {
       .menubar {
-        padding: 10px;
+        padding: 8px 10px;
         border-radius: 0;
       }
 
       .nav-drawer {
         flex-direction: column;
         align-items: stretch;
-        gap: 8px;
-      }
-
-      .nav-links {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 6px;
       }
 
+      .nav-links {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 6px;
+        padding-bottom: 2px;
+      }
+
+      .nav-links::-webkit-scrollbar {
+        display: none;
+      }
+
+      .nav-links button {
+        flex: 0 0 auto;
+        width: auto;
+        min-height: 34px;
+        padding: 6px 12px;
+        font-size: 12px;
+        border-radius: 999px;
+      }
+
       .nav-actions {
-        display: grid;
-        grid-template-columns: auto 1fr auto;
+        display: flex;
+        flex-direction: row;
         align-items: center;
+        justify-content: flex-end;
         margin-left: 0;
         gap: 6px;
       }
 
-      .menubar button {
-        width: 100%;
-        min-height: 40px;
-        padding: 8px 10px;
-        font-size: 12px;
-        justify-content: center;
-        text-align: center;
+      .nav-actions button {
+        flex: 0 0 auto;
+        width: auto;
+        min-height: 32px;
+        padding: 5px 10px;
+        font-size: 11px;
+        border-radius: 8px;
       }
 
       .menubar .spacer,
@@ -154,7 +173,7 @@
       }
 
       .app-shell {
-        padding-bottom: 128px;
+        padding-bottom: 92px;
       }
 
       .footer-card {
