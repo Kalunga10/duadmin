@@ -1,5 +1,5 @@
 (() => {
-  const ENDPOINT = "api/admin/estoques";
+   const ENDPOINT = "api/v1/parceiros";
   const MOV_ENDPOINT = "api/admin/estoques/movimentacoes";
   let state = {
     container: null,
