@@ -15,13 +15,14 @@
       gap: 6px;
       padding: 8px 14px;
       backdrop-filter: blur(8px);
+      overflow-x: visible;
     }
 
     .nav-drawer {
       display: flex;
       align-items: center;
       width: 100%;
-      gap: 6px;
+      gap: 8px;
     }
 
     .nav-links {
@@ -37,6 +38,10 @@
       gap: 6px;
       margin-left: auto;
       flex-wrap: wrap;
+    }
+
+    .menubar button {
+      white-space: nowrap;
     }
 
     .alert-drawer { display: none; padding: 16px 20px; border-left: 5px solid var(--primary); }
@@ -100,7 +105,8 @@
 
     @media (max-width: 900px) {
       .menubar {
-        padding: 10px 12px;
+        padding: 10px;
+        border-radius: 0;
       }
 
       .nav-drawer {
@@ -109,17 +115,26 @@
         gap: 8px;
       }
 
-      .nav-links,
+      .nav-links {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+
       .nav-actions {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: center;
         margin-left: 0;
         gap: 6px;
       }
 
-      .nav-drawer button {
-        flex: 1 1 auto;
-        min-width: fit-content;
+      .menubar button {
+        width: 100%;
+        min-height: 40px;
         padding: 8px 10px;
         font-size: 12px;
+        justify-content: center;
         text-align: center;
       }
 
@@ -139,13 +154,14 @@
       }
 
       .app-shell {
-        padding-bottom: 124px;
+        padding-bottom: 128px;
       }
 
       .footer-card {
         flex-direction: column;
         align-items: flex-start;
-        gap: 6px;
+        gap: 4px;
+        padding: 10px 14px;
       }
     }
   </style>
@@ -167,7 +183,7 @@
 
       <div class="nav-actions">
         <button type="button" class="btn alert-btn" id="btnAlertas">
-          🔔 Novidades <span class="badge" id="alertBadge">0</span>
+          🔔<span class="badge" id="alertBadge">0</span>
         </button>
         <span class="sep"></span>
         <button type="button" id="btnTrocarUsuario">Trocar usuário</button>
