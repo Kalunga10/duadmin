@@ -1,6 +1,16 @@
 (() => {
   const ENDPOINT = "api/v1/pedidos";
   const PARCEIROS_ENDPOINT = "api/v1/parceiros";
+  const LOGO_URL = "imgs/logo_dusono.png";
+
+  const FABRICA_INFO = {
+    nome: "Du'sono Colchões e Estofados",
+    razaoSocial: "",
+    cnpj: "",
+    endereco: "",
+    cidadeUf: "",
+    telefone: "",
+  };
 
   let state = {
     container: null,
@@ -490,6 +500,264 @@
     state.pedidoAtual = null;
   }
 
+  function imprimirPedido() {
+    const pedido = state.pedidoAtual;
+    if (!pedido) return;
+
+    const numero = pedido.numero || pedido.id || "-";
+    const st = normalizarStatus(pedido.status);
+    const dataHora = formatarDataHora(pedido);
+    const lojaNome = resolverNomeLoja(pedido);
+    const lojaLocal = resolverLocalLoja(pedido);
+    const cnpj = cnpjParceiro(pedido);
+    const obs = obsPedido(pedido);
+    const chaveNfe = normalizarChaveNfe(pedido.chave_nf);
+    const itens = itensPedido(pedido);
+    const totalUnidades = itens.reduce((acc, it) => acc + Number(it.quantidade ?? it.qtd ?? 0), 0);
+    const totalValor = valorPedido(pedido);
+
+    const linhasFabrica = [
+      FABRICA_INFO.razaoSocial,
+      FABRICA_INFO.cnpj ? `CNPJ: ${FABRICA_INFO.cnpj}` : "",
+      [FABRICA_INFO.endereco, FABRICA_INFO.cidadeUf].filter(Boolean).join(" — "),
+      FABRICA_INFO.telefone ? `Tel.: ${FABRICA_INFO.telefone}` : "",
+    ]
+      .filter(Boolean)
+      .map((linha) => `<div>${Dusono.escapeHtml(linha)}</div>`)
+      .join("");
+
+    const linhasItens = itens.length
+      ? itens
+          .map((it) => {
+            const codigo = it.codigo || it.sku || "-";
+            const nomeProd =
+              it.descricao ||
+              it.produto_nome ||
+              (typeof it.produto === "object" ? it.produto?.nome : it.produto) ||
+              it.nome ||
+              "-";
+            const qtd = Number(it.quantidade ?? it.qtd ?? 0);
+            const unit = Number(
+              it.preco_congelado ?? it.preco_unitario ?? it.valor_unitario ?? it.preco ?? 0
+            );
+            const sub = Number(it.subtotal ?? qtd * unit);
+            return `
+              <tr>
+                <td>${Dusono.escapeHtml(codigo)}</td>
+                <td>${Dusono.escapeHtml(nomeProd)}</td>
+                <td class="num center">${Dusono.escapeHtml(qtd)}</td>
+                <td class="num">${Dusono.escapeHtml(Dusono.formatMoney(unit))}</td>
+                <td class="num"><strong>${Dusono.escapeHtml(Dusono.formatMoney(sub))}</strong></td>
+              </tr>
+            `;
+          })
+          .join("")
+      : `<tr><td colspan="5" style="text-align:center;color:#64748B;padding:16px;">Sem itens detalhados neste retorno.</td></tr>`;
+
+    const logoAbsoluta = new URL(LOGO_URL, window.location.href).href;
+
+    const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Pedido #${Dusono.escapeHtml(numero)} — ${Dusono.escapeHtml(FABRICA_INFO.nome)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #0F172A;
+      margin: 0;
+      padding: 24px;
+      background: #FFFFFF;
+      font-size: 13px;
+    }
+    .doc { max-width: 820px; margin: 0 auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid #1B2380;
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand img { max-height: 54px; width: auto; object-fit: contain; }
+    .fabrica-nome { font-size: 18px; font-weight: 800; color: #1B2380; }
+    .fabrica-dados { font-size: 11px; color: #475569; margin-top: 3px; line-height: 1.4; }
+    .pedido-badge { text-align: right; }
+    .pedido-badge .num { font-size: 18px; font-weight: 800; color: #0F172A; }
+    .pedido-badge .status {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #E8EAF6;
+      color: #1B2380;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .pedido-badge .data { font-size: 11px; color: #64748B; margin-top: 4px; }
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      background: #F8FAFC;
+      margin-bottom: 16px;
+    }
+    .info-label { font-size: 10px; font-weight: 700; text-transform: uppercase; color: #64748B; }
+    .info-value { font-size: 13px; font-weight: 600; color: #0F172A; margin-top: 2px; }
+    .nfe-box {
+      padding: 8px 12px;
+      border: 1px dashed #94A3B8;
+      border-radius: 6px;
+      background: #F8FAFC;
+      font-size: 12px;
+      margin-bottom: 16px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+    th {
+      background: #E8EAF6;
+      color: #1B2380;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #CBD5E1;
+    }
+    td { padding: 8px 10px; border-bottom: 1px solid #E2E8F0; vertical-align: top; }
+    .num { text-align: right; white-space: nowrap; }
+    .center { text-align: center; }
+    .totais {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      margin-bottom: 16px;
+    }
+    .totais .resumo { font-size: 12px; color: #334155; }
+    .totais .valor { font-size: 20px; font-weight: 800; color: #1B2380; }
+    .obs {
+      padding: 10px 12px;
+      border: 1px solid #E2E8F0;
+      border-radius: 6px;
+      margin-bottom: 24px;
+      font-size: 12px;
+      color: #334155;
+    }
+    .assinaturas {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      margin-top: 38px;
+    }
+    .assinatura-linha {
+      border-top: 1px solid #64748B;
+      padding-top: 6px;
+      text-align: center;
+      font-size: 11px;
+      color: #475569;
+    }
+    @media print {
+      body { padding: 0; }
+      @page { size: A4; margin: 14mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="doc">
+    <div class="header">
+      <div class="brand">
+        <img src="${Dusono.escapeHtml(logoAbsoluta)}" alt="Du'sono" onerror="this.style.display='none'" />
+        <div>
+          <div class="fabrica-nome">${Dusono.escapeHtml(FABRICA_INFO.nome)}</div>
+          ${linhasFabrica ? `<div class="fabrica-dados">${linhasFabrica}</div>` : ""}
+        </div>
+      </div>
+      <div class="pedido-badge">
+        <div class="num">Pedido #${Dusono.escapeHtml(numero)}</div>
+        <div class="status">${Dusono.escapeHtml(rotuloStatus(st))}</div>
+        <div class="data">${Dusono.escapeHtml(dataHora)}</div>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div>
+        <div class="info-label">Loja / Parceiro</div>
+        <div class="info-value">${Dusono.escapeHtml(lojaNome)}</div>
+      </div>
+      <div>
+        <div class="info-label">CNPJ</div>
+        <div class="info-value">${Dusono.escapeHtml(cnpj || "-")}</div>
+      </div>
+      <div>
+        <div class="info-label">Cidade / UF</div>
+        <div class="info-value">${Dusono.escapeHtml(lojaLocal || "-")}</div>
+      </div>
+      <div>
+        <div class="info-label">Emissão da Impressão</div>
+        <div class="info-value">${Dusono.escapeHtml(new Date().toLocaleString("pt-BR"))}</div>
+      </div>
+    </div>
+
+    ${
+      chaveNfe
+        ? `<div class="nfe-box"><strong>NF-e:</strong> <span style="font-family:Consolas,monospace;">${Dusono.escapeHtml(formatarChaveNfe(chaveNfe))}</span></div>`
+        : ""
+    }
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:90px;">Código</th>
+          <th>Produto</th>
+          <th class="num center" style="width:60px;">Qtd</th>
+          <th class="num" style="width:120px;">Preço Congelado</th>
+          <th class="num" style="width:120px;">Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>${linhasItens}</tbody>
+    </table>
+
+    <div class="totais">
+      <div class="resumo"><strong>Itens:</strong> ${itens.length} &nbsp;•&nbsp; <strong>Unidades:</strong> ${totalUnidades}</div>
+      <div class="valor">Total: ${Dusono.escapeHtml(Dusono.formatMoney(totalValor))}</div>
+    </div>
+
+    ${obs ? `<div class="obs"><strong>Observações:</strong> ${Dusono.escapeHtml(obs)}</div>` : ""}
+
+    <div class="assinaturas">
+      <div class="assinatura-linha">Conferência / Expedição (Fábrica)</div>
+      <div class="assinatura-linha">Recebimento (Loja / Parceiro)</div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener("load", () => {
+      setTimeout(() => { window.print(); }, 200);
+    });
+  </script>
+</body>
+</html>`;
+
+    const win = window.open("", "_blank", "width=900,height=720");
+    if (!win) {
+      alert("Permita pop-ups para imprimir o pedido.");
+      return;
+    }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  }
+
   async function copiarChaveNfe() {
     const chave = normalizarChaveNfe(state.pedidoAtual?.chave_nf);
     if (!chave) return;
@@ -636,6 +904,7 @@
 
     bind(q('[data-action="atualizar"]'), "click", carregarDados);
     bind(q('[data-action="salvar-status"]'), "click", salvarStatus);
+    bind(q('[data-action="imprimir-pedido"]'), "click", imprimirPedido);
     bind(q('[data-action="confirmar-entrega"]'), "click", confirmarEntrega);
     bind(q('[data-action="copiar-nfe"]'), "click", copiarChaveNfe);
     bind(q('[data-role="busca"]'), "input", renderCardsEWidgets);
