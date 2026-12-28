@@ -305,7 +305,7 @@
             <div class="report-meta">
               <strong>Du'sono Colchões e Estofados</strong><br/>
               <span>Relatório de Produtos</span><br/>
-              <small>Emitido em: ${Dusono.escapeHtml(dataImpressao)} • Concessão = Preço × 1,5</small>
+              <small>Emitido em: ${Dusono.escapeHtml(dataImpressao)}</small>
             </div>
           </div>
           ${grupos}
