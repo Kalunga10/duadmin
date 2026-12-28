@@ -14,11 +14,13 @@
     container: null,
     parceiros: [],
     items: [],
+    resultadosGlobais: [],
     cnpj: "",
     periodo: "",
     statusAcerto: "Aberto",
     totalAcerto: "0.00",
     abortCtrl: null,
+    buscaGlobalCtrl: null,
     cleanups: [],
   };
 
@@ -50,7 +52,7 @@
       .replace(/'/g, "&#39;");
   }
 
-  function setLoading(ativo, texto = "Carregando...") {
+  function setLoading(ativo, texto = "A carregar...") {
     if (typeof window.Dusono?.setLoading === "function") {
       window.Dusono.setLoading(ativo, texto);
     }
@@ -73,6 +75,11 @@
     if (inputCnpj.length === 14) return inputCnpj;
     const sessaoCnpj = somenteDigitos(window.Dusono?.getSession?.()?.cnpj || "");
     return sessaoCnpj.length === 14 ? sessaoCnpj : somenteDigitos(state.cnpj);
+  }
+
+  function formatarSaldoLoja(saldo) {
+    const num = Number(saldo) || 0;
+    return num <= 0 ? "sem estoque na loja" : String(num);
   }
 
   function normalizarParceiros(data) {
@@ -140,7 +147,7 @@
       });
   }
 
-  function normalizarItensAcerto(data) {
+  function normalizarItensAcerto(data, periodoFallback = "") {
     const lista = Array.isArray(data?.itens)
       ? data.itens
       : Array.isArray(data?.items)
@@ -149,7 +156,7 @@
           ? data
           : [];
 
-    const periodoRef = data?.periodo || state.periodo || periodoAtualMmYyyy();
+    const periodoRef = data?.periodo || periodoFallback || state.periodo || periodoAtualMmYyyy();
 
     return lista.map((item) => {
       const qtdPedida = Number(item.qtd_pedida ?? item.pedido ?? 0);
@@ -168,6 +175,7 @@
         deposito: `Acerto ${periodoRef}`,
         qtd_pedida: qtdPedida,
         qtd_contada: qtdContada,
+        saldo_loja: qtdContada,
         qtd_vendida: qtdVendida,
         preco_acerto: precoAcerto,
         valor_acerto: valorAcerto,
@@ -226,6 +234,147 @@
       }
     }
     throw ultimoErro || new Error("Endpoint indisponível.");
+  }
+
+  function renderBuscaGlobal() {
+    const wrap = q('[data-role="wrap-busca-global"]');
+    const tbody = q('[data-role="tbody-global"]');
+    const contador = q('[data-role="contador-global"]');
+    if (!wrap || !tbody) return;
+
+    const rows = state.resultadosGlobais;
+    if (contador) {
+      contador.textContent = `${rows.length} ${rows.length === 1 ? "ocorrência" : "ocorrências"}`;
+    }
+
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Nenhum produto encontrado nas lojas consultadas.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows
+      .map((r) => {
+        const semEstoque = (Number(r.saldo_loja) || 0) <= 0;
+        const saldoTexto = formatarSaldoLoja(r.saldo_loja);
+        return `
+          <tr>
+            <td><b>${escapeHtml(r.lojaNome)}</b></td>
+            <td>${escapeHtml(formatarCnpj(r.cnpj))}</td>
+            <td><b>${escapeHtml(r.codigo)}</b></td>
+            <td>${escapeHtml(r.produto)}</td>
+            <td>
+              <span class="badge ${semEstoque ? "badge-danger" : "badge-success"}">
+                ${escapeHtml(saldoTexto)}
+              </span>
+              <span style="font-size:11px; color:#64748b; margin-left:4px;">/ ${escapeHtml(r.qtd_pedida)}</span>
+            </td>
+            <td>${escapeHtml(r.qtd_vendida)}</td>
+            <td>
+              <button type="button" class="btn btn-outline"
+                data-global-cnpj="${escapeHtml(r.cnpj)}"
+                data-global-sku="${escapeHtml(r.codigo)}"
+                data-global-contado="${escapeHtml(r.qtd_contada)}">
+                Abrir e contar
+              </button>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  async function mapLimit(lista, limite, worker) {
+    const out = [];
+    let idx = 0;
+    const runners = Array.from({ length: Math.min(limite, lista.length) }, async () => {
+      while (idx < lista.length) {
+        const atual = lista[idx++];
+        const res = await worker(atual);
+        if (Array.isArray(res)) out.push(...res);
+      }
+    });
+    await Promise.all(runners);
+    return out;
+  }
+
+  async function buscarProdutoTodasLojas() {
+    const termo = (q('[data-role="busca-global-produto"]')?.value || "").trim().toLowerCase();
+    const termoCodigo = termo.replace(/\s+/g, "");
+    const wrap = q('[data-role="wrap-busca-global"]');
+    const tbody = q('[data-role="tbody-global"]');
+    if (!wrap || !tbody) return;
+
+    wrap.style.display = "block";
+
+    if (!termo) {
+      state.resultadosGlobais = [];
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Digite um código / SKU do produto para buscar.</td></tr>`;
+      renderBuscaGlobal();
+      return;
+    }
+
+    if (!state.parceiros.length) {
+      await carregarParceiros(false);
+    }
+
+    if (!state.parceiros.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Nenhum parceiro disponível para consulta.</td></tr>`;
+      return;
+    }
+
+    state.buscaGlobalCtrl?.abort();
+    const ctrl = new AbortController();
+    state.buscaGlobalCtrl = ctrl;
+
+    const periodo = (q('[data-role="filtro-periodo"]')?.value || "").trim() || state.periodo || periodoAtualMmYyyy();
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">A consultar ${state.parceiros.length} loja(s)...</td></tr>`;
+
+    setLoading(true, "A buscar código em todas as lojas");
+    try {
+      const encontrados = await mapLimit(state.parceiros, 4, async (parceiro) => {
+        if (ctrl.signal.aborted) return [];
+        const params = new URLSearchParams({ periodo, cnpj: parceiro.cnpj });
+        try {
+          const data = await chamarApi(`${ACERTO_ENDPOINT}?${params.toString()}`, {
+            method: "GET",
+            signal: ctrl.signal,
+          });
+          const itens = normalizarItensAcerto(data, periodo);
+          return itens
+            .filter((it) => {
+              const cod = String(it.codigo || "").toLowerCase();
+              const prod = String(it.produto || "").toLowerCase();
+              return cod.includes(termoCodigo) || cod.includes(termo) || prod.includes(termo);
+            })
+            .map((it) => ({
+              ...it,
+              cnpj: parceiro.cnpj,
+              lojaNome: parceiro.nome,
+            }));
+        } catch (err) {
+          if (err?.name === "AbortError") throw err;
+          return [];
+        }
+      });
+
+      if (state.buscaGlobalCtrl !== ctrl) return;
+      state.resultadosGlobais = encontrados;
+      renderBuscaGlobal();
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Erro na busca global: ${escapeHtml(err.message)}</td></tr>`;
+    } finally {
+      if (state.buscaGlobalCtrl === ctrl) setLoading(false);
+    }
+  }
+
+  function limparBuscaGlobal() {
+    const input = q('[data-role="busca-global-produto"]');
+    const wrap = q('[data-role="wrap-busca-global"]');
+    if (input) input.value = "";
+    state.resultadosGlobais = [];
+    renderBuscaGlobal();
+    if (wrap) wrap.style.display = "none";
   }
 
   function renderParceiros() {
@@ -351,9 +500,9 @@
     const filtroAlerta = (q('[data-role="filtro-alerta"]')?.value || "").trim().toLowerCase();
 
     const filtrados = state.items.filter((item) => {
-      const abaixo = item.qtd_vendida > 0;
-      if (filtroAlerta === "baixo" && !abaixo) return false;
-      if (filtroAlerta === "ok" && abaixo) return false;
+      const semEstoque = (Number(item.saldo_loja) || 0) <= 0;
+      if (filtroAlerta === "baixo" && !semEstoque) return false;
+      if (filtroAlerta === "ok" && semEstoque) return false;
       if (!termo) return true;
 
       const blob = [item.codigo, item.produto, item.deposito]
@@ -376,17 +525,23 @@
     }
 
     tbody.innerHTML = filtrados.map((item) => {
-      const abaixo = item.qtd_vendida > 0;
+      const saldo = Number(item.saldo_loja) || 0;
+      const semEstoque = saldo <= 0;
+      const saldoLabel = formatarSaldoLoja(saldo);
+
       return `
         <tr>
           <td><b>${escapeHtml(item.codigo)}</b></td>
           <td>${escapeHtml(item.produto)}</td>
           <td>${escapeHtml(item.deposito)}</td>
-          <td><b>${escapeHtml(item.qtd_contada)}</b> / ${escapeHtml(item.qtd_pedida)}</td>
+          <td>
+            <b style="${semEstoque ? "color:#b91c1c;" : ""}">${escapeHtml(saldoLabel)}</b>
+            <span style="font-size:11px; color:#64748b;"> / ${escapeHtml(item.qtd_pedida)}</span>
+          </td>
           <td>${escapeHtml(item.qtd_vendida)}</td>
           <td>
-            <span class="badge ${abaixo ? "badge-danger" : "badge-success"}">
-              ${abaixo ? `Vendido (${escapeHtml(item.qtd_vendida)})` : "Sem venda"}
+            <span class="badge ${semEstoque ? "badge-danger" : "badge-success"}">
+              ${escapeHtml(semEstoque ? "sem estoque na loja" : "Saldo OK")}
             </span>
           </td>
           <td>
@@ -431,7 +586,7 @@
 
     if (!cnpj) {
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Selecione um parceiro no card acima ou informe um CNPJ válido.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Selecione um parceiro no cartão acima ou informe um CNPJ válido.</td></tr>`;
       }
       renderParceiros();
       return;
@@ -439,7 +594,7 @@
 
     const params = new URLSearchParams({ periodo, cnpj });
 
-    setLoading(true, "Carregando acerto (admin)");
+    setLoading(true, "A carregar acerto (admin)");
     try {
       const data = await chamarApi(`${ACERTO_ENDPOINT}?${params.toString()}`, {
         method: "GET",
@@ -450,7 +605,7 @@
       state.periodo = data?.periodo || periodo;
       state.statusAcerto = data?.status || "Aberto";
       state.totalAcerto = String(data?.total_acerto ?? "0.00");
-      state.items = normalizarItensAcerto(data);
+      state.items = normalizarItensAcerto(data, periodo);
       renderParceiros();
       renderTabela();
     } catch (err) {
@@ -473,7 +628,7 @@
     const cnpj = cnpjAtivo();
 
     if (!cnpj) {
-      alert("Selecione um parceiro antes de salvar a contagem.");
+      alert("Selecione um parceiro antes de guardar a contagem.");
       return;
     }
 
@@ -491,7 +646,7 @@
       cnpj,
     };
 
-    setLoading(true, "Salvando contagem");
+    setLoading(true, "A guardar contagem");
     try {
       await chamarApi(CONTAGEM_ENDPOINT, {
         method: "POST",
@@ -500,7 +655,7 @@
       fecharModal();
       await carregarDados();
     } catch (err) {
-      alert(`Falha ao salvar contagem: ${err.message}`);
+      alert(`Falha ao guardar contagem: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -512,7 +667,7 @@
     const payload = { periodo };
     if (cnpj) payload.cnpj = cnpj;
 
-    setLoading(true, "Atualizando preços");
+    setLoading(true, "A atualizar preços");
     try {
       await chamarApi(PRECOS_ENDPOINT, {
         method: "POST",
@@ -538,7 +693,7 @@
     };
     if (cnpj) payload.cnpj = cnpj;
 
-    setLoading(true, "Fechando acerto");
+    setLoading(true, "A fechar acerto");
     try {
       await chamarApi(FECHAR_ENDPOINT, {
         method: "POST",
@@ -570,9 +725,30 @@
 
     bind(q('[data-action="nova-movimentacao"]'), "click", () => abrirModal("", 0, ""));
     bind(q('[data-action="atualizar"]'), "click", carregarDados);
+    bind(q('[data-action="buscar-todas-lojas"]'), "click", buscarProdutoTodasLojas);
+    bind(q('[data-action="limpar-busca-global"]'), "click", limparBuscaGlobal);
     bind(q('[data-action="recarregar-parceiros"]'), "click", () => carregarParceiros(false));
     bind(q('[data-action="atualizar-precos"]'), "click", atualizarPrecosDoDia);
     bind(q('[data-action="fechar-acerto"]'), "click", fecharAcerto);
+
+    bind(q('[data-role="busca-global-produto"]'), "keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        buscarProdutoTodasLojas();
+      }
+    });
+
+    bind(q('[data-role="tbody-global"]'), "click", async (ev) => {
+      const btn = ev.target.closest("[data-global-cnpj]");
+      if (!btn) return;
+      const cnpjAlvo = btn.dataset.globalCnpj;
+      const skuAlvo = btn.dataset.globalSku || "";
+      const contadoAlvo = Number(btn.dataset.globalContado || 0);
+      selecionarParceiro(cnpjAlvo, false);
+      await carregarDados();
+      abrirModal(skuAlvo, contadoAlvo, `Acerto ${state.periodo || periodoAtualMmYyyy()}`);
+    });
+
     bind(inputCnpj, "change", () => {
       state.cnpj = somenteDigitos(inputCnpj.value);
       renderParceiros();
@@ -612,6 +788,8 @@
   function unmount() {
     state.abortCtrl?.abort();
     state.abortCtrl = null;
+    state.buscaGlobalCtrl?.abort();
+    state.buscaGlobalCtrl = null;
     state.cleanups.forEach((fn) => {
       try { fn(); } catch (_) {}
     });

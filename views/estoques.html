@@ -10,6 +10,47 @@
     </div>
   </div>
 
+  <!-- Busca de produto em todas as lojas -->
+  <div class="card" data-role="card-busca-global" style="margin-bottom:14px; padding:14px;">
+    <div class="module-header" style="margin-bottom:10px; gap:10px; flex-wrap:wrap;">
+      <div>
+        <h3 class="module-title" style="font-size:15px;">Buscar produto em todas as lojas</h3>
+        <p class="module-subtitle" style="font-size:12px;">Consulta o acerto do período em todos os parceiros carregados</p>
+      </div>
+      <div class="btn-row" style="gap:8px; align-items:center; flex-wrap:wrap;">
+        <input
+          type="search"
+          class="input"
+          data-role="busca-global-produto"
+          placeholder="Código / SKU do produto (ex.: 1010)..."
+          style="min-width:260px;"
+        />
+        <button type="button" class="btn btn-primary" data-action="buscar-todas-lojas">Buscar</button>
+        <button type="button" class="btn btn-outline" data-action="limpar-busca-global">Limpar</button>
+        <span class="badge" data-role="contador-global">0 ocorrências</span>
+      </div>
+    </div>
+
+    <div class="table-wrap" data-role="wrap-busca-global" style="display:none;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Parceiro / Loja</th>
+            <th>CNPJ</th>
+            <th>SKU / Cód.</th>
+            <th>Produto</th>
+            <th>Contado / Pedido</th>
+            <th>Vendido</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody data-role="tbody-global">
+          <tr><td colspan="7" class="empty-state">Informe um código e clique em "Buscar".</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
   <!-- Card com todos os parceiros -->
   <div class="card" data-role="card-parceiros" style="margin-bottom:14px; padding:14px;">
     <div class="module-header" style="margin-bottom:10px; gap:10px; flex-wrap:wrap;">
