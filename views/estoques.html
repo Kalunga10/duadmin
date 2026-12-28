@@ -6,6 +6,8 @@
     </div>
     <div class="btn-row">
       <button type="button" class="btn btn-primary" data-action="nova-movimentacao">+ Movimentar estoque</button>
+      <button type="button" class="btn btn-outline" data-action="atualizar-precos">Preços do dia</button>
+      <button type="button" class="btn btn-outline" data-action="fechar-acerto">Fechar acerto do mês</button>
       <button type="button" class="btn btn-outline" data-action="atualizar">Atualizar</button>
     </div>
   </div>
@@ -39,7 +41,7 @@
             <th>CNPJ</th>
             <th>SKU / Cód.</th>
             <th>Produto</th>
-            <th>Contado / Pedido</th>
+            <th>Saldo / Pedido</th>
             <th>Vendido</th>
             <th>Ações</th>
           </tr>
@@ -56,7 +58,7 @@
     <div class="module-header" style="margin-bottom:10px; gap:10px; flex-wrap:wrap;">
       <div>
         <h3 class="module-title" style="font-size:15px;">Parceiros</h3>
-        <p class="module-subtitle" style="font-size:12px;">Clique em um parceiro para carregar o acerto/estoque</p>
+        <p class="module-subtitle" style="font-size:12px;">Clique num parceiro para carregar o acerto/estoque</p>
       </div>
       <div class="btn-row" style="gap:8px; align-items:center;">
         <input type="search" class="input" data-role="busca-parceiro" placeholder="Filtrar parceiro ou CNPJ..." style="min-width:220px;" />
@@ -69,7 +71,7 @@
       data-role="lista-parceiros"
       style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px;"
     >
-      <div class="empty-state">Carregando parceiros...</div>
+      <div class="empty-state">A carregar parceiros...</div>
     </div>
   </div>
 
@@ -79,7 +81,7 @@
     <input type="search" class="input" data-role="busca" placeholder="Buscar por SKU, produto ou depósito..." style="min-width:260px;" />
     <select class="select" data-role="filtro-alerta">
       <option value="">Todos os itens</option>
-      <option value="baixo">Abaixo do mínimo</option>
+      <option value="baixo">Sem estoque na loja</option>
       <option value="ok">Saldo OK</option>
     </select>
     <span class="badge" data-role="contador">0 itens</span>
@@ -93,7 +95,7 @@
           <th>Produto</th>
           <th>Depósito</th>
           <th>Saldo atual</th>
-          <th>Mínimo</th>
+          <th>Vendido</th>
           <th>Situação</th>
           <th>Ações</th>
         </tr>

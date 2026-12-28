@@ -73,8 +73,10 @@
   function cnpjAtivo() {
     const inputCnpj = somenteDigitos(q('[data-role="filtro-cnpj"]')?.value || "");
     if (inputCnpj.length === 14) return inputCnpj;
+    const estadoCnpj = somenteDigitos(state.cnpj);
+    if (estadoCnpj.length === 14) return estadoCnpj;
     const sessaoCnpj = somenteDigitos(window.Dusono?.getSession?.()?.cnpj || "");
-    return sessaoCnpj.length === 14 ? sessaoCnpj : somenteDigitos(state.cnpj);
+    return sessaoCnpj.length === 14 ? sessaoCnpj : "";
   }
 
   function formatarSaldoLoja(saldo) {
@@ -141,7 +143,7 @@
         };
       })
       .filter((p) => {
-        if (!p.cnpj || vistos.has(p.cnpj)) return false;
+        if (p.cnpj.length !== 14 || vistos.has(p.cnpj)) return false;
         vistos.add(p.cnpj);
         return true;
       });
@@ -234,6 +236,23 @@
       }
     }
     throw ultimoErro || new Error("Endpoint indisponível.");
+  }
+
+  function sincronizarEstadoAcerto() {
+    const statusLower = String(state.statusAcerto || "").toLowerCase();
+    const fechado = statusLower === "fechado" || statusLower === "acerto confirmado";
+    const cnpj = cnpjAtivo();
+
+    const btnFechar = q('[data-action="fechar-acerto"]');
+    if (btnFechar) {
+      btnFechar.disabled = fechado || !cnpj || !state.items.length;
+      btnFechar.textContent = fechado ? "Acerto fechado" : "Fechar acerto do mês";
+    }
+
+    const btnPrecos = q('[data-action="atualizar-precos"]');
+    if (btnPrecos) {
+      btnPrecos.disabled = fechado || !cnpj || !state.items.length;
+    }
   }
 
   function renderBuscaGlobal() {
@@ -521,6 +540,7 @@
 
     if (!filtrados.length) {
       tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Nenhum item de acerto encontrado.</td></tr>`;
+      sincronizarEstadoAcerto();
       return;
     }
 
@@ -553,6 +573,8 @@
         </tr>
       `;
     }).join("");
+
+    sincronizarEstadoAcerto();
   }
 
   function abrirModal(codigo = "", contado = 0, deposito = "") {
@@ -589,6 +611,7 @@
         tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Selecione um parceiro no cartão acima ou informe um CNPJ válido.</td></tr>`;
       }
       renderParceiros();
+      sincronizarEstadoAcerto();
       return;
     }
 
@@ -613,6 +636,7 @@
       if (tbody) {
         tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Erro ao carregar estoques: ${escapeHtml(err.message)}</td></tr>`;
       }
+      sincronizarEstadoAcerto();
     } finally {
       if (state.abortCtrl === ctrl) setLoading(false);
     }
@@ -627,8 +651,8 @@
     const periodo = state.periodo || periodoAtualMmYyyy();
     const cnpj = cnpjAtivo();
 
-    if (!cnpj) {
-      alert("Selecione um parceiro antes de guardar a contagem.");
+    if (cnpj.length !== 14) {
+      alert("Selecione um parceiro com CNPJ válido antes de guardar a contagem.");
       return;
     }
 
@@ -648,7 +672,7 @@
 
     setLoading(true, "A guardar contagem");
     try {
-      await chamarApi(CONTAGEM_ENDPOINT, {
+      await chamarApi(`${CONTAGEM_ENDPOINT}?cnpj=${encodeURIComponent(cnpj)}`, {
         method: "POST",
         body: JSON.stringify(payload),
       });
@@ -662,16 +686,18 @@
   }
 
   async function atualizarPrecosDoDia() {
-    const periodo = state.periodo || periodoAtualMmYyyy();
+    const periodo = (q('[data-role="filtro-periodo"]')?.value || "").trim() || state.periodo || periodoAtualMmYyyy();
     const cnpj = cnpjAtivo();
-    const payload = { periodo };
-    if (cnpj) payload.cnpj = cnpj;
+    if (cnpj.length !== 14) {
+      alert("Selecione um parceiro com CNPJ válido antes de atualizar os preços.");
+      return;
+    }
 
     setLoading(true, "A atualizar preços");
     try {
-      await chamarApi(PRECOS_ENDPOINT, {
+      await chamarApi(`${PRECOS_ENDPOINT}?cnpj=${encodeURIComponent(cnpj)}`, {
         method: "POST",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ periodo, cnpj }),
       });
       await carregarDados();
     } catch (err) {
@@ -682,24 +708,40 @@
   }
 
   async function fecharAcerto() {
-    const periodo = state.periodo || periodoAtualMmYyyy();
+    const periodo = (q('[data-role="filtro-periodo"]')?.value || "").trim() || state.periodo || periodoAtualMmYyyy();
     const cnpj = cnpjAtivo();
+    if (cnpj.length !== 14) {
+      alert("Selecione um parceiro com CNPJ válido antes de fechar o acerto.");
+      return;
+    }
+
+    const ok = confirm(
+      `Confirmar o fechamento do acerto de ${formatarCnpj(cnpj)} no período ${periodo} e virar o saldo?`
+    );
+    if (!ok) return;
+
     const payload = {
       periodo,
+      cnpj,
       itens: state.items.map((i) => ({
         codigo: i.codigo,
         qtd_contada: i.qtd_contada,
       })),
     };
-    if (cnpj) payload.cnpj = cnpj;
 
     setLoading(true, "A fechar acerto");
     try {
-      await chamarApi(FECHAR_ENDPOINT, {
+      const resp = await chamarApi(`${FECHAR_ENDPOINT}?cnpj=${encodeURIComponent(cnpj)}`, {
         method: "POST",
         body: JSON.stringify(payload),
       });
+      if (resp?.proximo_periodo) {
+        state.periodo = resp.proximo_periodo;
+        const inputPeriodo = q('[data-role="filtro-periodo"]');
+        if (inputPeriodo) inputPeriodo.value = resp.proximo_periodo;
+      }
       await carregarDados();
+      await carregarParceiros(false);
     } catch (err) {
       alert(`Falha ao fechar acerto: ${err.message}`);
     } finally {
