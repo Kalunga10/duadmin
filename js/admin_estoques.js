@@ -34,6 +34,11 @@
     return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
   }
 
+  function formatarMoeda(valor) {
+    const num = Number(valor) || 0;
+    return num.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  }
+
   function escapeHtml(valor) {
     const fn = window.Dusono?.escapeHtml || window.Dusono?.escaparHtml;
     if (typeof fn === "function") return fn(valor);
@@ -96,7 +101,37 @@
           (cnpj ? `Parceiro ${formatarCnpj(cnpj)}` : "Parceiro");
         const cidadeUf = [p.cidade, p.estado || p.uf].filter(Boolean).join(" - ");
         const ativo = p.ativo !== undefined ? Boolean(p.ativo) : true;
-        return { cnpj, nome: String(nome), cidadeUf, ativo };
+
+        const limite = Math.max(0, Number(p.limite_credito) || 0);
+        const usado = Math.max(0, Number(p.credito_usado) || 0);
+        const pendenteRaw = Math.max(
+          0,
+          Number(p.acerto_pendente_valor ?? p.pendente_pagamento_valor ?? 0)
+        );
+
+        const pendente = limite > 0 ? Math.min(usado, pendenteRaw) : 0;
+        const usadoSemPendencia = Math.max(0, usado - pendente);
+        const livre = Math.max(0, limite - usado);
+
+        const pctUsado = limite > 0 ? Math.min(100, (usadoSemPendencia / limite) * 100) : 0;
+        const pctPendente = limite > 0
+          ? Math.min(Math.max(0, 100 - pctUsado), (pendente / limite) * 100)
+          : 0;
+        const pctLivre = limite > 0 ? Math.max(0, 100 - pctUsado - pctPendente) : 0;
+
+        return {
+          cnpj,
+          nome: String(nome),
+          cidadeUf,
+          ativo,
+          limite,
+          usado,
+          pendente,
+          livre,
+          pctUsado,
+          pctPendente,
+          pctLivre,
+        };
       })
       .filter((p) => {
         if (!p.cnpj || vistos.has(p.cnpj)) return false;
@@ -218,6 +253,34 @@
     listaEl.innerHTML = filtrados
       .map((p) => {
         const selecionado = p.cnpj === cnpjAtual;
+        const temLimite = p.limite > 0;
+        const txtUsado = `${Math.round(p.pctUsado)}%`;
+        const txtPendente = `${Math.round(p.pctPendente)}%`;
+        const txtLivre = `${Math.round(p.pctLivre)}%`;
+
+        const blocoCredito = temLimite
+          ? `
+            <div style="margin-top:4px; display:flex; flex-direction:column; gap:4px;">
+              <div style="display:flex; justify-content:space-between; font-size:11px; color:#334155;">
+                <span>Limite: <b>${escapeHtml(formatarMoeda(p.limite))}</b></span>
+                <span>Disp.: <b>${escapeHtml(formatarMoeda(p.livre))}</b></span>
+              </div>
+              <div
+                style="display:flex; width:100%; height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden;"
+                title="Usado: ${txtUsado} (${escapeHtml(formatarMoeda(p.usado - p.pendente))}) • Pendente: ${txtPendente} (${escapeHtml(formatarMoeda(p.pendente))}) • Livre: ${txtLivre} (${escapeHtml(formatarMoeda(p.livre))})"
+              >
+                <div style="width:${p.pctUsado.toFixed(1)}%; background:#16a34a;"></div>
+                <div style="width:${p.pctPendente.toFixed(1)}%; background:#f59e0b;"></div>
+              </div>
+              <div style="display:flex; justify-content:space-between; font-size:10px; color:#475569; gap:6px; flex-wrap:wrap;">
+                <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#16a34a;margin-right:3px;"></span>Usado: <b>${txtUsado}</b></span>
+                <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#f59e0b;margin-right:3px;"></span>Pendente: <b>${txtPendente}</b></span>
+                <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#cbd5e1;margin-right:3px;"></span>Livre: <b>${txtLivre}</b></span>
+              </div>
+            </div>
+          `
+          : `<div style="font-size:11px; color:#64748b;">Limite não informado</div>`;
+
         return `
           <div
             class="card"
@@ -240,6 +303,7 @@
             </div>
             <div style="font-size:12px; color:#475569;">CNPJ: ${escapeHtml(formatarCnpj(p.cnpj))}</div>
             ${p.cidadeUf ? `<div style="font-size:11px; color:#64748b;">${escapeHtml(p.cidadeUf)}</div>` : ""}
+            ${blocoCredito}
             <div style="margin-top:4px;">
               <button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:12px;">
                 ${selecionado ? "Selecionado" : "Ver estoque"}
