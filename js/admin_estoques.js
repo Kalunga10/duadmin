@@ -1,14 +1,55 @@
 (() => {
-   const ENDPOINT = "api/v1/estoques";
-  const MOV_ENDPOINT = "api/admin/estoques/movimentacoes";
-  let state = {
+  const PARCEIROS_ENDPOINTS = [
+    "/api/v1/parceiros/",
+    "/api/v1/parceiros",
+    "/api/admin/parceiros/",
+  ];
+
+  const ACERTO_ENDPOINT = "/api/v1/estoques/acerto/";
+  const CONTAGEM_ENDPOINT = "/api/v1/estoques/acerto/contagem/";
+  const PRECOS_ENDPOINT = "/api/v1/estoques/acerto/precos-do-dia/";
+  const FECHAR_ENDPOINT = "/api/v1/estoques/acerto/fechar/";
+
+  const state = {
     container: null,
+    parceiros: [],
     items: [],
+    cnpj: "",
+    periodo: "",
+    statusAcerto: "Aberto",
+    totalAcerto: "0.00",
     abortCtrl: null,
     cleanups: [],
   };
 
   const q = (sel) => state.container?.querySelector(sel);
+
+  function somenteDigitos(valor) {
+    return String(valor || "").replace(/\D/g, "");
+  }
+
+  function formatarCnpj(cnpj) {
+    const d = somenteDigitos(cnpj);
+    if (d.length !== 14) return cnpj || "—";
+    return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+  }
+
+  function escapeHtml(valor) {
+    const fn = window.Dusono?.escapeHtml || window.Dusono?.escaparHtml;
+    if (typeof fn === "function") return fn(valor);
+    return String(valor ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function setLoading(ativo, texto = "Carregando...") {
+    if (typeof window.Dusono?.setLoading === "function") {
+      window.Dusono.setLoading(ativo, texto);
+    }
+  }
 
   function bind(el, evt, fn) {
     if (!el) return;
@@ -16,11 +57,225 @@
     state.cleanups.push(() => el.removeEventListener(evt, fn));
   }
 
-  function normalizarLista(data) {
-    if (Array.isArray(data)) return data;
-    if (Array.isArray(data?.items)) return data.items;
-    if (Array.isArray(data?.estoques)) return data.estoques;
-    return [];
+  function periodoAtualMmYyyy() {
+    const d = new Date();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    return `${mm}/${d.getFullYear()}`;
+  }
+
+  function cnpjAtivo() {
+    const inputCnpj = somenteDigitos(q('[data-role="filtro-cnpj"]')?.value || "");
+    if (inputCnpj.length === 14) return inputCnpj;
+    const sessaoCnpj = somenteDigitos(window.Dusono?.getSession?.()?.cnpj || "");
+    return sessaoCnpj.length === 14 ? sessaoCnpj : somenteDigitos(state.cnpj);
+  }
+
+  function normalizarParceiros(data) {
+    const lista = Array.isArray(data)
+      ? data
+      : Array.isArray(data?.resultados)
+        ? data.resultados
+        : Array.isArray(data?.results)
+          ? data.results
+          : Array.isArray(data?.parceiros)
+            ? data.parceiros
+            : Array.isArray(data?.items)
+              ? data.items
+              : [];
+
+    const vistos = new Set();
+    return lista
+      .filter((p) => p && typeof p === "object")
+      .map((p) => {
+        const cnpj = somenteDigitos(p.cnpj || p.parceiro_cnpj || "");
+        const nome =
+          p.nome_fantasia ||
+          p.nome ||
+          p.razao_social ||
+          p.responsavel ||
+          (cnpj ? `Parceiro ${formatarCnpj(cnpj)}` : "Parceiro");
+        const cidadeUf = [p.cidade, p.estado || p.uf].filter(Boolean).join(" - ");
+        const ativo = p.ativo !== undefined ? Boolean(p.ativo) : true;
+        return { cnpj, nome: String(nome), cidadeUf, ativo };
+      })
+      .filter((p) => {
+        if (!p.cnpj || vistos.has(p.cnpj)) return false;
+        vistos.add(p.cnpj);
+        return true;
+      });
+  }
+
+  function normalizarItensAcerto(data) {
+    const lista = Array.isArray(data?.itens)
+      ? data.itens
+      : Array.isArray(data?.items)
+        ? data.items
+        : Array.isArray(data)
+          ? data
+          : [];
+
+    const periodoRef = data?.periodo || state.periodo || periodoAtualMmYyyy();
+
+    return lista.map((item) => {
+      const qtdPedida = Number(item.qtd_pedida ?? item.pedido ?? 0);
+      const qtdContada = Number(item.qtd_contada ?? item.contado ?? 0);
+      const qtdVendida = item.qtd_vendida !== undefined
+        ? Number(item.qtd_vendida)
+        : Math.max(0, qtdPedida - qtdContada);
+      const precoAcerto = Number(item.preco_acerto ?? item.preco ?? 0);
+      const valorAcerto = item.valor_acerto !== undefined
+        ? Number(item.valor_acerto)
+        : qtdVendida * precoAcerto;
+
+      return {
+        codigo: String(item.codigo || item.sku || "").trim().toUpperCase(),
+        produto: item.descricao || item.produto || item.nome || "-",
+        deposito: `Acerto ${periodoRef}`,
+        qtd_pedida: qtdPedida,
+        qtd_contada: qtdContada,
+        qtd_vendida: qtdVendida,
+        preco_acerto: precoAcerto,
+        valor_acerto: valorAcerto,
+      };
+    });
+  }
+
+  async function chamarApi(path, options = {}) {
+    const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+
+    if (typeof window.Dusono?.apiFetch === "function") {
+      return window.Dusono.apiFetch(normalizedPath, options);
+    }
+
+    const baseUrl = typeof window.Dusono?.apiUrl === "function"
+      ? window.Dusono.apiUrl(normalizedPath)
+      : normalizedPath;
+
+    const headers = typeof window.Dusono?.getHeaders === "function"
+      ? { ...window.Dusono.getHeaders() }
+      : { "Content-Type": "application/json" };
+
+    const resp = await fetch(baseUrl, {
+      ...options,
+      headers: { ...headers, ...(options.headers || {}) },
+    });
+
+    const text = await resp.text();
+    let data = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { raw: text };
+    }
+
+    if (!resp.ok) {
+      const msg = data?.detail || data?.message || text || `HTTP ${resp.status}`;
+      const err = new Error(msg);
+      err.status = resp.status;
+      throw err;
+    }
+    return data;
+  }
+
+  async function requisitarComFallback(endpoints, options = {}) {
+    let ultimoErro = null;
+    for (const ep of endpoints) {
+      try {
+        return await chamarApi(ep, options);
+      } catch (err) {
+        if (err?.name === "AbortError") throw err;
+        ultimoErro = err;
+        if (err?.status && err.status !== 404 && err.status !== 405) {
+          throw err;
+        }
+      }
+    }
+    throw ultimoErro || new Error("Endpoint indisponível.");
+  }
+
+  function renderParceiros() {
+    const listaEl = q('[data-role="lista-parceiros"]');
+    const contadorEl = q('[data-role="contador-parceiros"]');
+    if (!listaEl) return;
+
+    const termo = (q('[data-role="busca-parceiro"]')?.value || "").trim().toLowerCase();
+    const cnpjAtual = cnpjAtivo();
+
+    const filtrados = state.parceiros.filter((p) => {
+      if (!termo) return true;
+      return `${p.nome} ${p.cnpj} ${formatarCnpj(p.cnpj)} ${p.cidadeUf}`.toLowerCase().includes(termo);
+    });
+
+    if (contadorEl) {
+      contadorEl.textContent = `${filtrados.length} ${filtrados.length === 1 ? "parceiro" : "parceiros"}`;
+    }
+
+    if (!filtrados.length) {
+      listaEl.innerHTML = `<div class="empty-state">Nenhum parceiro encontrado.</div>`;
+      return;
+    }
+
+    listaEl.innerHTML = filtrados
+      .map((p) => {
+        const selecionado = p.cnpj === cnpjAtual;
+        return `
+          <div
+            class="card"
+            data-selecionar-cnpj="${escapeHtml(p.cnpj)}"
+            style="
+              padding:12px;
+              cursor:pointer;
+              border:${selecionado ? "2px solid #1b2380" : "1px solid #cbd5e1"};
+              background:${selecionado ? "#eef2ff" : "#fff"};
+              display:flex;
+              flex-direction:column;
+              gap:6px;
+            "
+          >
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <strong style="font-size:13px; color:#0f172a;">${escapeHtml(p.nome)}</strong>
+              <span class="badge ${p.ativo ? "badge-success" : "badge-danger"}">
+                ${p.ativo ? "Ativo" : "Inativo"}
+              </span>
+            </div>
+            <div style="font-size:12px; color:#475569;">CNPJ: ${escapeHtml(formatarCnpj(p.cnpj))}</div>
+            ${p.cidadeUf ? `<div style="font-size:11px; color:#64748b;">${escapeHtml(p.cidadeUf)}</div>` : ""}
+            <div style="margin-top:4px;">
+              <button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:12px;">
+                ${selecionado ? "Selecionado" : "Ver estoque"}
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  async function carregarParceiros(autoSelecionarPrimeiro = true) {
+    const listaEl = q('[data-role="lista-parceiros"]');
+    try {
+      const data = await requisitarComFallback(PARCEIROS_ENDPOINTS, { method: "GET" });
+      state.parceiros = normalizarParceiros(data);
+      renderParceiros();
+
+      if (autoSelecionarPrimeiro && !cnpjAtivo() && state.parceiros.length > 0) {
+        selecionarParceiro(state.parceiros[0].cnpj, false);
+      }
+    } catch (err) {
+      if (listaEl) {
+        listaEl.innerHTML = `<div class="empty-state">Erro ao carregar parceiros: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+  }
+
+  function selecionarParceiro(cnpj, recarregar = true) {
+    const limpo = somenteDigitos(cnpj);
+    if (limpo.length !== 14) return;
+    state.cnpj = limpo;
+    const inputCnpj = q('[data-role="filtro-cnpj"]');
+    if (inputCnpj) inputCnpj.value = limpo;
+    renderParceiros();
+    if (recarregar) carregarDados();
   }
 
   function renderTabela() {
@@ -32,15 +287,12 @@
     const filtroAlerta = (q('[data-role="filtro-alerta"]')?.value || "").trim().toLowerCase();
 
     const filtrados = state.items.filter((item) => {
-      const saldo = Number(item.saldo ?? item.quantidade ?? 0);
-      const minimo = Number(item.estoque_minimo ?? item.minimo ?? 0);
-      const abaixo = saldo <= minimo;
-
+      const abaixo = item.qtd_vendida > 0;
       if (filtroAlerta === "baixo" && !abaixo) return false;
       if (filtroAlerta === "ok" && abaixo) return false;
       if (!termo) return true;
 
-      const blob = [item.sku, item.codigo, item.produto, item.nome, item.deposito]
+      const blob = [item.codigo, item.produto, item.deposito]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -48,53 +300,54 @@
     });
 
     if (contador) {
-      contador.textContent = `${filtrados.length} ${filtrados.length === 1 ? "item" : "itens"}`;
+      const cnpj = cnpjAtivo();
+      const parteCnpj = cnpj ? ` · CNPJ ${formatarCnpj(cnpj)}` : "";
+      const partePer = state.periodo ? ` · ${state.periodo} (${state.statusAcerto})` : "";
+      contador.textContent = `${filtrados.length} ${filtrados.length === 1 ? "item" : "itens"}${parteCnpj}${partePer}`;
     }
 
     if (!filtrados.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Nenhum item de estoque encontrado.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Nenhum item de acerto encontrado.</td></tr>`;
       return;
     }
 
     tbody.innerHTML = filtrados.map((item) => {
-      const sku = item.sku || item.codigo || item.id || "-";
-      const produto = item.produto || item.nome || "-";
-      const deposito = item.deposito || "Principal";
-      const saldo = Number(item.saldo ?? item.quantidade ?? 0);
-      const minimo = Number(item.estoque_minimo ?? item.minimo ?? 0);
-      const abaixo = saldo <= minimo;
-
+      const abaixo = item.qtd_vendida > 0;
       return `
         <tr>
-          <td><b>${Dusono.escapeHtml(sku)}</b></td>
-          <td>${Dusono.escapeHtml(produto)}</td>
-          <td>${Dusono.escapeHtml(deposito)}</td>
-          <td><b>${Dusono.escapeHtml(saldo)}</b></td>
-          <td>${Dusono.escapeHtml(minimo)}</td>
+          <td><b>${escapeHtml(item.codigo)}</b></td>
+          <td>${escapeHtml(item.produto)}</td>
+          <td>${escapeHtml(item.deposito)}</td>
+          <td><b>${escapeHtml(item.qtd_contada)}</b> / ${escapeHtml(item.qtd_pedida)}</td>
+          <td>${escapeHtml(item.qtd_vendida)}</td>
           <td>
             <span class="badge ${abaixo ? "badge-danger" : "badge-success"}">
-              ${abaixo ? "Abaixo do mínimo" : "OK"}
+              ${abaixo ? `Vendido (${escapeHtml(item.qtd_vendida)})` : "Sem venda"}
             </span>
           </td>
           <td>
             <button type="button" class="btn btn-outline"
-              data-mov-sku="${Dusono.escapeHtml(sku)}"
-              data-mov-dep="${Dusono.escapeHtml(deposito)}">Movimentar</button>
+              data-mov-sku="${escapeHtml(item.codigo)}"
+              data-mov-contado="${escapeHtml(item.qtd_contada)}"
+              data-mov-dep="${escapeHtml(item.deposito)}">Contar</button>
           </td>
         </tr>
       `;
     }).join("");
   }
 
-  function abrirModal(sku = "", deposito = "Principal") {
+  function abrirModal(codigo = "", contado = 0, deposito = "") {
     const modal = q('[data-role="modal"]');
     const form = q('[data-role="form"]');
     if (!modal || !form) return;
 
     form.reset();
-    form.elements.sku.value = sku;
-    form.elements.deposito.value = deposito;
-    form.elements.tipo.value = "entrada";
+    if (form.elements.sku) form.elements.sku.value = codigo;
+    if (form.elements.quantidade) form.elements.quantidade.value = contado;
+    if (form.elements.deposito) {
+      form.elements.deposito.value = deposito || `Acerto ${state.periodo || periodoAtualMmYyyy()}`;
+    }
+    if (form.elements.tipo) form.elements.tipo.value = "ajuste";
     modal.style.display = "flex";
   }
 
@@ -105,56 +358,173 @@
 
   async function carregarDados() {
     state.abortCtrl?.abort();
-    state.abortCtrl = new AbortController();
+    const ctrl = new AbortController();
+    state.abortCtrl = ctrl;
     const tbody = q('[data-role="tbody"]');
 
-    Dusono.setLoading(true, "Carregando estoques");
+    const periodo = (q('[data-role="filtro-periodo"]')?.value || "").trim() || state.periodo || periodoAtualMmYyyy();
+    const cnpj = cnpjAtivo();
+
+    if (!cnpj) {
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Selecione um parceiro no card acima ou informe um CNPJ válido.</td></tr>`;
+      }
+      renderParceiros();
+      return;
+    }
+
+    const params = new URLSearchParams({ periodo, cnpj });
+
+    setLoading(true, "Carregando acerto (admin)");
     try {
-      const data = await Dusono.apiFetch(ENDPOINT, { signal: state.abortCtrl.signal });
-      state.items = normalizarLista(data);
+      const data = await chamarApi(`${ACERTO_ENDPOINT}?${params.toString()}`, {
+        method: "GET",
+        signal: ctrl.signal,
+      });
+      if (state.abortCtrl !== ctrl) return;
+      state.cnpj = cnpj;
+      state.periodo = data?.periodo || periodo;
+      state.statusAcerto = data?.status || "Aberto";
+      state.totalAcerto = String(data?.total_acerto ?? "0.00");
+      state.items = normalizarItensAcerto(data);
+      renderParceiros();
       renderTabela();
     } catch (err) {
-      if (err.name === "AbortError") return;
+      if (err?.name === "AbortError") return;
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Erro ao carregar estoques: ${Dusono.escapeHtml(err.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Erro ao carregar estoques: ${escapeHtml(err.message)}</td></tr>`;
       }
     } finally {
-      Dusono.setLoading(false);
+      if (state.abortCtrl === ctrl) setLoading(false);
     }
   }
 
   async function salvarMovimentacao(ev) {
     ev.preventDefault();
     const form = ev.currentTarget;
+    const codigo = (form.elements.sku?.value || "").trim().toUpperCase();
+    const qtdInformada = Number(form.elements.quantidade?.value ?? 0);
+    const tipo = form.elements.tipo?.value || "ajuste";
+    const periodo = state.periodo || periodoAtualMmYyyy();
+    const cnpj = cnpjAtivo();
+
+    if (!cnpj) {
+      alert("Selecione um parceiro antes de salvar a contagem.");
+      return;
+    }
+
+    const itemAtual = state.items.find((i) => i.codigo === codigo);
+    let contadoFinal = qtdInformada;
+    if (itemAtual) {
+      if (tipo === "entrada") contadoFinal = itemAtual.qtd_contada + qtdInformada;
+      else if (tipo === "saida") contadoFinal = Math.max(0, itemAtual.qtd_contada - qtdInformada);
+    }
+
     const payload = {
-      sku: form.elements.sku.value.trim(),
-      tipo: form.elements.tipo.value,
-      quantidade: Number(form.elements.quantidade.value || 0),
-      deposito: form.elements.deposito.value.trim() || "Principal",
-      observacao: form.elements.observacao.value.trim(),
+      periodo,
+      codigo,
+      contado: Math.max(0, Math.round(contadoFinal)),
+      cnpj,
     };
 
-    Dusono.setLoading(true, "Registrando movimentação");
+    setLoading(true, "Salvando contagem");
     try {
-      await Dusono.apiFetch(MOV_ENDPOINT, { method: "POST", body: payload });
+      await chamarApi(CONTAGEM_ENDPOINT, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
       fecharModal();
       await carregarDados();
     } catch (err) {
-      alert(`Falha ao movimentar estoque: ${err.message}`);
+      alert(`Falha ao salvar contagem: ${err.message}`);
     } finally {
-      Dusono.setLoading(false);
+      setLoading(false);
     }
   }
 
-  function mount({ container }) {
+  async function atualizarPrecosDoDia() {
+    const periodo = state.periodo || periodoAtualMmYyyy();
+    const cnpj = cnpjAtivo();
+    const payload = { periodo };
+    if (cnpj) payload.cnpj = cnpj;
+
+    setLoading(true, "Atualizando preços");
+    try {
+      await chamarApi(PRECOS_ENDPOINT, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      await carregarDados();
+    } catch (err) {
+      alert(`Falha ao atualizar preços: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function fecharAcerto() {
+    const periodo = state.periodo || periodoAtualMmYyyy();
+    const cnpj = cnpjAtivo();
+    const payload = {
+      periodo,
+      itens: state.items.map((i) => ({
+        codigo: i.codigo,
+        qtd_contada: i.qtd_contada,
+      })),
+    };
+    if (cnpj) payload.cnpj = cnpj;
+
+    setLoading(true, "Fechando acerto");
+    try {
+      await chamarApi(FECHAR_ENDPOINT, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      await carregarDados();
+    } catch (err) {
+      alert(`Falha ao fechar acerto: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function mount({ container, cnpj = "", periodo = "" } = {}) {
     unmount();
     state.container = container;
+    state.cnpj = somenteDigitos(cnpj);
+    if (periodo) state.periodo = periodo;
 
-    bind(q('[data-action="nova-movimentacao"]'), "click", () => abrirModal("", "Principal"));
+    const inputCnpj = q('[data-role="filtro-cnpj"]');
+    if (inputCnpj && state.cnpj && !inputCnpj.value) {
+      inputCnpj.value = state.cnpj;
+    }
+
+    const inputPeriodo = q('[data-role="filtro-periodo"]');
+    if (inputPeriodo) {
+      inputPeriodo.value = state.periodo || periodoAtualMmYyyy();
+    }
+
+    bind(q('[data-action="nova-movimentacao"]'), "click", () => abrirModal("", 0, ""));
     bind(q('[data-action="atualizar"]'), "click", carregarDados);
+    bind(q('[data-action="recarregar-parceiros"]'), "click", () => carregarParceiros(false));
+    bind(q('[data-action="atualizar-precos"]'), "click", atualizarPrecosDoDia);
+    bind(q('[data-action="fechar-acerto"]'), "click", fecharAcerto);
+    bind(inputCnpj, "change", () => {
+      state.cnpj = somenteDigitos(inputCnpj.value);
+      renderParceiros();
+      carregarDados();
+    });
+    bind(inputPeriodo, "change", carregarDados);
+    bind(q('[data-role="busca-parceiro"]'), "input", renderParceiros);
     bind(q('[data-role="busca"]'), "input", renderTabela);
     bind(q('[data-role="filtro-alerta"]'), "change", renderTabela);
     bind(q('[data-role="form"]'), "submit", salvarMovimentacao);
+
+    bind(q('[data-role="lista-parceiros"]'), "click", (ev) => {
+      const card = ev.target.closest("[data-selecionar-cnpj]");
+      if (!card) return;
+      selecionarParceiro(card.dataset.selecionarCnpj, true);
+    });
 
     state.container.querySelectorAll('[data-action="fechar-modal"]').forEach((btn) => {
       bind(btn, "click", fecharModal);
@@ -163,10 +533,16 @@
     bind(q('[data-role="tbody"]'), "click", (ev) => {
       const btn = ev.target.closest("[data-mov-sku]");
       if (!btn) return;
-      abrirModal(btn.dataset.movSku, btn.dataset.movDep || "Principal");
+      abrirModal(
+        btn.dataset.movSku,
+        Number(btn.dataset.movContado || 0),
+        btn.dataset.movDep || ""
+      );
     });
 
-    carregarDados();
+    carregarParceiros(true).then(() => {
+      if (cnpjAtivo()) carregarDados();
+    });
   }
 
   function unmount() {

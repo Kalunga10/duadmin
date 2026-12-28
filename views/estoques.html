@@ -2,7 +2,7 @@
   <div class="module-header">
     <div>
       <h2 class="module-title">Estoques</h2>
-      <p class="module-subtitle">Saldos, estoque mínimo e lançamentos de entrada/saída/ajuste</p>
+      <p class="module-subtitle">Saldos, estoque mínimo, acerto por parceiro e lançamentos</p>
     </div>
     <div class="btn-row">
       <button type="button" class="btn btn-primary" data-action="nova-movimentacao">+ Movimentar estoque</button>
@@ -10,7 +10,31 @@
     </div>
   </div>
 
+  <!-- Card com todos os parceiros -->
+  <div class="card" data-role="card-parceiros" style="margin-bottom:14px; padding:14px;">
+    <div class="module-header" style="margin-bottom:10px; gap:10px; flex-wrap:wrap;">
+      <div>
+        <h3 class="module-title" style="font-size:15px;">Parceiros</h3>
+        <p class="module-subtitle" style="font-size:12px;">Clique em um parceiro para carregar o acerto/estoque</p>
+      </div>
+      <div class="btn-row" style="gap:8px; align-items:center;">
+        <input type="search" class="input" data-role="busca-parceiro" placeholder="Filtrar parceiro ou CNPJ..." style="min-width:220px;" />
+        <span class="badge" data-role="contador-parceiros">0 parceiros</span>
+        <button type="button" class="btn btn-outline" data-action="recarregar-parceiros">Recarregar</button>
+      </div>
+    </div>
+
+    <div
+      data-role="lista-parceiros"
+      style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px;"
+    >
+      <div class="empty-state">Carregando parceiros...</div>
+    </div>
+  </div>
+
   <div class="toolbar">
+    <input type="text" class="input" data-role="filtro-cnpj" placeholder="CNPJ do parceiro (14 dígitos)" inputmode="numeric" style="min-width:210px;" />
+    <input type="text" class="input" data-role="filtro-periodo" placeholder="MM/AAAA" maxlength="7" style="width:110px;" />
     <input type="search" class="input" data-role="busca" placeholder="Buscar por SKU, produto ou depósito..." style="min-width:260px;" />
     <select class="select" data-role="filtro-alerta">
       <option value="">Todos os itens</option>
@@ -34,7 +58,7 @@
         </tr>
       </thead>
       <tbody data-role="tbody">
-        <tr><td colspan="7" class="empty-state">Carregando estoques...</td></tr>
+        <tr><td colspan="7" class="empty-state">Selecione um parceiro para carregar estoques...</td></tr>
       </tbody>
     </table>
   </div>
@@ -62,8 +86,8 @@
             <input type="number" step="0.01" min="0" class="input" name="quantidade" required style="width:100%; margin-top:4px;" />
           </label>
         </div>
-        <label style="font-size:12px; font-weight:600;">Depósito
-          <input type="text" class="input" name="deposito" placeholder="Ex.: Principal" style="width:100%; margin-top:4px;" />
+        <label style="font-size:12px; font-weight:600;">Depósito / Período
+          <input type="text" class="input" name="deposito" placeholder="Ex.: Principal ou 12/2026" style="width:100%; margin-top:4px;" />
         </label>
         <label style="font-size:12px; font-weight:600;">Observação
           <input type="text" class="input" name="observacao" style="width:100%; margin-top:4px;" />
